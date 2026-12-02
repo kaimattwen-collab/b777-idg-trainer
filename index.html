@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B777 IDG Maintenance Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#111418;--panel:#181c22;--line:#2a3038;--ink:#e9edf2;--mute:#9aa4b1;--acc:#ffc629;--ok:#4cc38a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif}
+header{padding:clamp(28px,5vw,64px) max(5vw,16px) 24px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1a1f26,#111418)}
+.eyebrow{font:600 14px "Barlow Condensed",sans-serif;color:var(--acc)}
+h1{margin:6px 0 10px;font:700 clamp(34px,5vw,52px)/1.05 "Barlow Condensed",sans-serif;text-wrap:balance;max-width:900px}
+header p{margin:0;color:var(--mute);max-width:70ch}
+main{padding:28px max(5vw,16px) 48px;max-width:1240px}
+h2{font:600 22px "Barlow Condensed",sans-serif;color:var(--mute);margin:8px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+a.card{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);text-decoration:none;min-height:170px}
+a.card:hover,a.card:focus-visible{border-color:var(--acc);outline:none;box-shadow:0 0 0 2px var(--acc) inset}
+.card .task{font:600 13px "Barlow Condensed",sans-serif;color:var(--acc)}
+.card h3{margin:0;font:600 21px/1.2 Barlow,sans-serif}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.card .go{margin-top:auto;font:600 14px Barlow;color:var(--acc)}
+.tag{display:inline-block;font:600 12px "Barlow Condensed";color:#9aa4b1;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:6px}
+footer{padding:20px max(5vw,16px);border-top:1px solid var(--line);color:#7d8794;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Boeing 777-300ER · GE90-115B · draft simulations</div>
+  <h1>IDG and backup generator maintenance trainer</h1>
+  <p>Interactive 3D walk-throughs of AMM tasks, step by step, with hands-on actions, decision checks and a practice mode with faults. Best on a PC or laptop.</p>
+</header>
+<main>
+  <h2>Engine node · zones 411 / 421</h2>
+  <div class="grid">
+    <a class="card" href="idg-disconnect-check/"><span class="task">TASK 24-11-01-200-805</span><h3>IDG disconnect check</h3><p>DRIVE DISC switch at the P5 panel, open the thrust reverser in sequence, reset ring checks, idle run.</p><span class="go">Start →</span></a>
+    <a class="card" href="terminal-block-check/"><span class="task">TASK 24-11-01-200-804</span><h3>Power feeder terminal block check</h3><p>Cover off, sleeve colour sequence, inspections, clearance and torque checks, disposition.</p><span class="go">Start →</span></a>
+    <a class="card" href="idg-oil-fill/"><span class="task">TASK 12-13-03-600-802</span><h3>IDG oil fill</h3><p>Service valves behind 415JB, overflow and fill couplings, fill to 40 psi max, two-minute drain rule.</p><span class="go">Start →</span></a>
+    <a class="card" href="backup-gen-oil-fill/"><span class="task">TASK 12-13-07-600-801</span><h3>Backup generator oil fill</h3><p>Pick the right valve pair, fill at 5 to 15 psi, drain to drops, MFD oil level check.</p><span class="go">Start →</span></a>
+    <a class="card" href="idg-input-shaft/"><span class="task">Early trial <span class="tag">superseded</span></span><h3>IDG input shaft connection</h3><p>The first prototype, built from the ThingLink scene. Covered in full by the disconnect check.</p><span class="go">Start →</span></a>
+  </div>
+</main>
+<footer>School project in development. Training aid only, not for maintenance use. Step text from the SIA 777 AMM (Rev 105); 3D models are representative. Always work from the current AMM.</footer>
+</body>
+</html>

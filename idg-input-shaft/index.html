@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDG Input Shaft Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, procedural, like a maintenance task card under hangar lights
+   IDEA: a live AMM task card beside the engine — each step unlocks only when the last is done
+   PICTURE: 3D GE90-style nacelle with cowls open, IDG and its red disconnect reset ring lit by a work lamp
+   COLOUR and TYPE: hangar graphite, safety yellow accent, amber annunciator; Barlow Condensed placards + Barlow
+   LAYOUT: stage fills left, task card column right; stacks stage-over-card under 860px */
+:root{color-scheme:dark;--bg:#111418;--panel:#181c22;--line:#2a3038;--ink:#e9edf2;--mute:#9aa4b1;--acc:#ffc629;--ok:#4cc38a;--bad:#ff6b5e;--amb:#ffab2e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100vh}
+.stage{position:relative;overflow:hidden;background:#1a1f26;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas.hot{cursor:pointer}
+.hud-top{position:absolute;left:16px;top:14px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;background:#0d1014cc;border:1px solid var(--line);padding:7px 10px;border-radius:6px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.marker{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:none;display:grid;place-items:center;font:700 18px "Barlow Condensed";color:#111;background:var(--acc);box-shadow:0 0 0 6px #ffc62955}
+.marker::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--acc);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{from{transform:scale(.8);opacity:1}to{transform:scale(1.7);opacity:0}}
+.clickfx{position:absolute;left:0;top:0;font:700 26px "Barlow Condensed";color:var(--acc);pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
+.clickfx.on{animation:pop .9s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}20%{opacity:1;transform:translate(-50%,-90%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
+.hud-bottom{position:absolute;left:16px;right:16px;bottom:16px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.meter{background:#0d1014e6;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:260px}
+.meter label{display:flex;justify-content:space-between;font:600 13px "Barlow Condensed";color:var(--mute);margin-bottom:6px}
+.bar{position:relative;height:12px;background:#262c34;border-radius:6px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:6px;width:0}
+.bar s{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;display:none}
+.meter .row+.row{margin-top:10px}
+.btn{font:600 16px Barlow;min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:#222831;color:var(--ink);cursor:pointer}
+.btn:hover{background:#2b323c}
+.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.primary{background:var(--acc);color:#14110a;border-color:var(--acc)}
+.btn.primary:hover{background:#ffd457}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+#pullBtn{min-width:200px;user-select:none;-webkit-user-select:none;touch-action:none}
+.views{display:flex;gap:6px;margin-left:auto}
+.views .btn{padding:8px 12px;font-size:14px;background:#0d1014e6}
+.deck{position:absolute;right:16px;top:58px;width:290px;background:#20252c;border:1px solid #3a414b;border-radius:12px;padding:14px;box-shadow:0 18px 40px #0008;display:none}
+.deck.on{display:block}
+.deck h3{margin:0 0 10px;font:600 15px "Barlow Condensed";color:var(--mute);letter-spacing:.03em}
+.ovh{background:#5d6670;border-radius:8px;padding:14px;display:flex;gap:16px;align-items:center}
+.ovh small{display:block;font:600 12px "Barlow Condensed";color:#fff;text-align:center;margin-bottom:6px}
+.pb{width:64px;height:64px;border-radius:6px;border:3px solid #2b3036;background:#3a4047;display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 -6px 0 #2c3137;padding:0}
+.pb span{font:700 14px "Barlow Condensed";color:#3d3d3d}
+.pb.off span{color:var(--amb);text-shadow:0 0 8px var(--amb)}
+.pb.latched{box-shadow:inset 0 3px 6px #0009;transform:translateY(2px)}
+.pb:disabled{cursor:not-allowed}
+.ovh p{margin:0;color:#e8ecf0;font-size:13px;line-height:1.35}
+.eicas{margin-top:12px;background:#05070a;border-radius:8px;padding:12px;font:600 15px "Barlow Condensed";color:#d8f5ff;display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+.eicas span:nth-child(even){text-align:right;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eicas .g{color:var(--ok)}
+.deck .btn{width:100%;margin-top:12px}
+.side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+.side header{padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+.side h1{margin:0;font:700 30px/1.05 "Barlow Condensed",sans-serif;text-wrap:balance}
+.side header p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.steps{list-style:none;margin:0;padding:12px 22px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.steps li{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font:700 17px "Barlow Condensed";background:#232931;color:#6b7480;border:1px solid var(--line)}
+.steps li.done{background:#173a2a;color:var(--ok);border-color:#235c42}
+.steps li.cur{background:var(--acc);color:#14110a;border-color:var(--acc)}
+.card{padding:20px 22px;flex:1}
+.card .tag{font:600 13px "Barlow Condensed";color:var(--acc);letter-spacing:.03em}
+.card h2{margin:4px 0 10px;font:600 22px/1.25 Barlow;text-wrap:balance}
+.note{background:#1f252d;border-left:3px solid var(--amb);padding:10px 12px;border-radius:0 6px 6px 0;font-size:14px;color:#d6dbe1;margin:10px 0}
+.note b{color:var(--amb)}
+.task{font-size:14px;color:#c9d0d8}
+.task code{font:500 13px ui-monospace,monospace;color:var(--ink);white-space:nowrap}
+.hint{color:var(--mute);font-size:15px;margin:12px 0}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opts .btn{text-align:left;width:100%}
+.fb{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
+.fb.on{display:block}
+.fb.good{background:#173a2a;color:#bdf0d6}
+.fb.bad{background:#3d1d1a;color:#ffd2cc}
+.side footer{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);cursor:pointer;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+.side footer .btn{margin-left:auto}
+.small{font-size:13px;color:#7d8794;margin:0}
+.result{font:700 42px/1 "Barlow Condensed";margin:6px 0}
+@media(max-width:860px){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;height:auto}
+  .stage{height:62vh;min-height:380px}
+  .side{border-left:0;border-top:1px solid var(--line)}
+  .meter{width:100%}
+  .views{margin-left:0}
+  .deck{left:12px;right:12px;width:auto;top:50px}
+  #pullBtn{flex:1}
+}
+@media(prefers-reduced-motion:reduce){.marker::after{animation:none}.clickfx.on{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<a href="../" style="position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:50;font:600 13px Barlow,sans-serif;color:#14110a;background:#ffc629;padding:6px 12px;border-radius:999px;text-decoration:none">&larr; All simulations</a>
+<div class="app">
+  <section class="stage" id="stage">
+    <canvas id="c" aria-label="3D view of the B777 engine with IDG"></canvas>
+    <div class="hud-top"><span class="chip"><b>B777</b> · Engine, fan cowls open</span><span class="chip">Drag to look around · scroll to zoom</span></div>
+    <div class="marker" id="marker">a</div>
+    <div class="clickfx" id="clickfx">CLICK</div>
+    <div class="deck" id="deck">
+      <h3>Flight deck · overhead electrical panel</h3>
+      <div class="ovh">
+        <div><small>L GEN CTRL</small><button class="pb off" id="genSw" aria-label="L GEN CTRL switch"><span>OFF</span></button></div>
+        <p id="genTxt">Switch is not latched. The OFF light is on.</p>
+      </div>
+      <div class="eicas" aria-live="polite">
+        <span>L ENG</span><span id="engState">SHUTDOWN</span>
+        <span>N2</span><span id="n2">0.0 %</span>
+        <span>L IDG AC-V</span><span id="acv">0</span>
+        <span>L IDG FREQ</span><span id="freq">0</span>
+      </div>
+      <button class="btn primary" id="startBtn" disabled>Start engine to idle</button>
+    </div>
+    <div class="hud-bottom">
+      <div class="meter">
+        <div class="row"><label><span>Ring travel</span><span id="travelTxt">0 %</span></label><div class="bar"><i id="travelBar"></i></div></div>
+        <div class="row"><label><span>Pull force (relative)</span><span id="forceTxt">first pull ▏</span></label><div class="bar"><i id="forceBar"></i><s id="firstMark"></s></div></div>
+      </div>
+      <button class="btn primary" id="pullBtn">Hold to pull ring</button>
+      <div class="views"><button class="btn" data-view="idg">IDG</button><button class="btn" data-view="engine">Engine</button><button class="btn" data-view="wide">Wide</button></div>
+    </div>
+  </section>
+  <aside class="side">
+    <header>
+      <h1>IDG input shaft connection</h1>
+      <p>Reconnect check of the integrated drive generator, steps (a) to (g)</p>
+    </header>
+    <ol class="steps" id="steps"></ol>
+    <div class="card" id="card" aria-live="polite"></div>
+    <footer>
+      <label class="tog"><input type="checkbox" id="faultTog"> Practise a fault</label>
+      <button class="btn" id="restart">Restart</button>
+      <p class="small">Training trial only. Steps from the ThingLink scene. Force values are relative, for illustration. Always follow the current AMM.</p>
+    </footer>
+  </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const TASKS='<div class="task">Replace the IDG per <code>TASK 24-11-01-000-801-001</code> or <code>24-11-01-000-802-002</code> (removal) and <code>TASK 24-11-01-400-801-001</code> or <code>24-11-01-400-802-002</code> (installation).</div>';
+const STEPS=[
+ {l:'a',t:'Slowly pull the disconnect reset ring on the IDG to the outer limit.',hint:'Press and hold the red ring on the IDG, or hold the button below, until travel reaches 100 %.'},
+ {l:'b',t:'Make sure you feel the "Click" in the disconnect reset ring as it gets near the outer limit.',note:'The operation of the disconnect reset ring must be smooth. The disconnect reset ring must move freely.'},
+ {l:'c',t:'Let the disconnect reset ring slowly return to the in position.',hint:'Click the ring or press "Release ring slowly".'},
+ {l:'d',t:'Slowly pull the disconnect reset ring to the outer limit again.',note:'Make sure there is <b>NO</b> "Click", and that the force is <b>less</b> than the first pull. If there is a click, or the force is not less, replace the IDG.',hint:'Hold to pull again. Compare the force bar with the white mark from your first pull.'},
+ {l:'e',t:'Let the disconnect reset ring slowly return to the in position.',hint:'Click the ring or press "Release ring slowly".'},
+ {l:'f',t:'Push the GEN CTRL switch to the latched position.',hint:'In the flight deck panel, push the L GEN CTRL switch. The OFF light goes out when latched.'},
+ {l:'g',t:'Engine idle run. Make sure AC-V = 110 to 120 and FREQ = 395 to 405.',note:'This confirms that the IDG is securely connected.',hint:'Start the engine to idle and watch the IDG readouts settle.'}
+];
+const $=id=>document.getElementById(id);
+const stage=$('stage'),canvas=$('c'),card=$('card');
+const S={};
+function reset(){
+  Object.assign(S,{step:0,pull:0,mode:'idle',clicked:false,peak:0,firstPeak:0,force:0,mistakes:0,t0:performance.now(),gen:false,run:false,spool:0,stable:0,asked:false,ended:false,fault:null});
+  if($('faultTog').checked)S.fault=Math.random()<.5?'click':'force';
+  $('firstMark').style.display='none';$('genSw').className='pb off';$('genTxt').textContent='Switch is not latched. The OFF light is on.';
+  $('deck').classList.remove('on');setView('idg');render();
+}
+/* ---------- three.js scene ---------- */
+const R=new THREE.WebGLRenderer({canvas,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1a1f26);scene.fog=new THREE.Fog(0x1a1f26,16,45);
+const cam=new THREE.PerspectiveCamera(45,1,.05,120);
+scene.add(new THREE.HemisphereLight(0xdfe8f5,0x3a3530,.75));
+const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(sun);
+const lamp=new THREE.PointLight(0xfff1d0,1.3,5);lamp.position.set(1.6,.6,2);scene.add(lamp);
+const M=(c,m=.5,r=.5,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:m,roughness:r},o));
+const metal=M(0x8c939b,.75,.35),dark=M(0x454b53,.6,.5),white=M(0xe6e8eb,.2,.55,{side:THREE.DoubleSide}),inner=M(0x9aa1a8,.5,.6,{side:THREE.DoubleSide}),gold=M(0xb08a4a,.8,.35);
+const mesh=(g,m,p=[0,0,0],par=scene)=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.castShadow=o.receiveShadow=true;par.add(o);return o};
+// floor and hangar
+const floor=mesh(new THREE.PlaneGeometry(80,80),M(0x6b6c68,0,.95));floor.rotation.x=-Math.PI/2;
+for(const x of [-4,4]){const l=mesh(new THREE.PlaneGeometry(.12,40),M(0xffc629,0,.8));l.rotation.x=-Math.PI/2;l.position.set(x,.005,0)}
+for(let i=0;i<6;i++){const b=mesh(new THREE.BoxGeometry(3,.12,.4),M(0xfff6e0,0,1,{emissive:0xfff6e0,emissiveIntensity:1}),[-10+i*4,14,-6]);b.castShadow=false}
+// engine group
+const eng=new THREE.Group();eng.position.set(0,3.4,0);scene.add(eng);
+const cyl=(rt,rb,h,m,p,seg=40,open=false,ts=0,tl=Math.PI*2)=>{const o=mesh(new THREE.CylinderGeometry(rt,rb,h,seg,1,open,ts,tl),m,p,eng);o.rotation.x=Math.PI/2;return o};
+cyl(1.75,1.75,1.5,inner,[0,0,1.7],56,true);
+cyl(1.78,1.78,.18,metal,[0,0,2.45],56,true);
+cyl(1.0,.82,3.4,metal,[0,0,-.6]);
+cyl(.7,.5,.9,dark,[0,0,-2.7]);
+const spin=mesh(new THREE.ConeGeometry(.42,.9,32),M(0x30343a,.6,.4),[0,0,2.75],eng);spin.rotation.x=Math.PI/2;
+const fan=new THREE.Group();fan.position.z=2.25;eng.add(fan);
+for(let i=0;i<22;i++){const b=mesh(new THREE.BoxGeometry(.16,1.3,.05),M(0x5a6068,.8,.3),[0,0,0],fan);const a=i/22*Math.PI*2;b.position.set(Math.sin(a)*1.05,Math.cos(a)*1.05,0);b.rotation.set(0,.5,-a)}
+// open fan cowls (hinged at top)
+for(const side of [-1,1]){const pv=new THREE.Group();pv.position.set(0,1.95,.6);eng.add(pv);
+  const ts=side<0?Math.PI+.12:.55, sh=mesh(new THREE.CylinderGeometry(1.95,1.95,2.6,48,1,true,ts,2.45),white,[0,-1.95,0],pv);sh.rotation.x=Math.PI/2;pv.rotation.z=side*1.0}
+// pylon + wing
+mesh(new THREE.BoxGeometry(.5,1.6,3.6),white,[0,2.4,-.4],eng);
+const wing=mesh(new THREE.BoxGeometry(18,.4,4.2),M(0xd9dce0,.2,.6),[-5,3.3,-1.2],eng);wing.rotation.z=.05;
+// accessory gearbox + IDG
+const gb=mesh(new THREE.BoxGeometry(1.5,.42,.9),dark,[0,-1.98,.9],eng);
+const idg=new THREE.Group();idg.position.set(.62,-2.18,.95);eng.add(idg);
+const body=mesh(new THREE.CylinderGeometry(.34,.34,.78,32),M(0x9fa6ad,.7,.38),[0,0,0],idg);body.rotation.x=Math.PI/2;
+mesh(new THREE.BoxGeometry(.5,.3,.5),M(0x7d848c,.7,.4),[.18,-.18,-.15],idg);
+for(let i=0;i<5;i++){const f=mesh(new THREE.TorusGeometry(.35,.018,8,40),gold,[0,0,-.3+i*.15],idg)}
+mesh(new THREE.CylinderGeometry(.12,.12,.12,24),gold,[0,0,.45],idg).rotation.x=Math.PI/2;
+const dir=new THREE.Vector3(.45,-1,.25).normalize();
+const stem=mesh(new THREE.CylinderGeometry(.025,.025,.32,12),metal,[0,0,0],idg);
+const base=new THREE.Vector3(.12,-.3,.12);stem.position.copy(base.clone().addScaledVector(dir,.1));stem.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+const ringG=new THREE.Group();idg.add(ringG);
+const ringMat=M(0xd8322a,.3,.45,{emissive:0x400000});
+const ring=mesh(new THREE.TorusGeometry(.075,.018,12,32),ringMat,[0,0,0],ringG);
+const ring2=mesh(new THREE.CylinderGeometry(.03,.03,.06,12),ringMat,[0,0,0],ringG);
+ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(1,0,0));
+ring2.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);ring2.position.copy(dir).multiplyScalar(-.05);
+const ringBase=base.clone().addScaledVector(dir,.27);
+const ringHit=[ring,ring2];
+// wire bundles and tubes
+const rnd=(a,b)=>a+Math.random()*(b-a);
+[[0xf2f2f0,.035],[0xf2f2f0,.03],[0xd2552d,.04],[0x1d1f22,.03],[0xf2f2f0,.025],[0xc98a3a,.028],[0xf2f2f0,.03]].forEach(([c,r],i)=>{
+  const x=-.9+i*.3,pts=[new THREE.Vector3(x,-1.9,.6+rnd(-.2,.2)),new THREE.Vector3(x+rnd(-.3,.3),-1.6,rnd(0,.8)),new THREE.Vector3(x*.8,-1.2,rnd(-.6,.2)),new THREE.Vector3(x*.5+rnd(-.2,.2),-.95,-1.2)];
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,r,8),M(c,.1,.6),[0,0,0],eng)});
+[[-.5,-1.6,1.4],[.9,-1.5,.2]].forEach(p=>{const t=mesh(new THREE.TorusGeometry(.4,.04,10,30,Math.PI),metal,p,eng);t.rotation.y=Math.PI/2});
+// work stand + bin
+const yel=M(0xf0c419,.3,.6);
+[[-2.6,0,2.4]].forEach(([x,,z])=>{mesh(new THREE.BoxGeometry(1.6,.08,1),yel,[x,1.1,z]);for(const a of [-.75,.75])for(const b of [-.45,.45])mesh(new THREE.BoxGeometry(.06,1.1,.06),yel,[x+a,.55,z+b]);mesh(new THREE.BoxGeometry(1.6,.05,.05),yel,[x,1.9,z-.48]);for(const a of [-.75,.75])mesh(new THREE.BoxGeometry(.05,.8,.05),yel,[x+a,1.5,z-.48])});
+mesh(new THREE.CylinderGeometry(.28,.25,.7,24),M(0xe9ebee,.1,.5),[2.8,.35,2.6]);
+/* ---------- camera orbit ---------- */
+const V={idg:{t:[.75,1.15,1.05],r:2.3,th:.75,ph:1.4},engine:{t:[0,3,1.6],r:9,th:.55,ph:1.42},wide:{t:[0,2.6,0],r:15,th:.9,ph:1.25}};
+const tgt=new THREE.Vector3(...V.idg.t),goal={t:tgt.clone(),r:2.3,th:.75,ph:1.4},cur={r:2.3,th:.75,ph:1.4};
+function setView(k){const v=V[k];goal.t.set(...v.t);goal.r=v.r;goal.th=v.th;goal.ph=v.ph}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+let drag=null;const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function hitRing(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(ringHit).length>0}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
+  if(hitRing(e)){if(S.mode==='held'&&(S.step===2||S.step===4))release();else holdStart();drag={ring:true};return}
+  drag={x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointermove',e=>{
+  if(!drag){canvas.classList.toggle('hot',hitRing(e));return}
+  if(drag.ring)return;
+  goal.th-=(e.clientX-drag.x)*.006;goal.ph=Math.min(2.2,Math.max(.35,goal.ph-(e.clientY-drag.y)*.006));drag.x=e.clientX;drag.y=e.clientY});
+const up=()=>{if(drag&&drag.ring)holdEnd();drag=null};
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('wheel',e=>{e.preventDefault();goal.r=Math.min(22,Math.max(1.1,goal.r*(1+e.deltaY*.001)))},{passive:false});
+/* ---------- audio ---------- */
+let ac=null,hum=null;
+const audio=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}};
+function clickSnd(){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*.05,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/180);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=.9;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}
+function humOn(){if(!ac||hum)return;const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.value=40;g.gain.value=0;o.connect(g).connect(ac.destination);o.start();hum={o,g}}
+/* ---------- pull mechanics ---------- */
+const clickExpected=()=>S.step===0||(S.step===3&&S.fault==='click');
+function forceAt(p){
+  if(S.step===0)return .38+.42*p+.28*Math.exp(-(((p-.86)/.045)**2));
+  if(S.fault==='force')return .42+.6*p;
+  return .22+.26*p+(S.fault==='click'?.18*Math.exp(-(((p-.86)/.045)**2)):0);
+}
+function holdStart(){audio();if((S.step===0||S.step===3)&&S.mode!=='held'&&S.mode!=='releasing'){S.mode='pulling';S.clicked=false;if(S.pull===0)S.peak=0;feedback('')}}
+function holdEnd(){if(S.mode==='pulling'){S.mode='releasing';S.slip=true;feedback('The ring slipped back before the outer limit. Hold until travel reaches 100 %.','bad')}}
+function release(){audio();if(S.mode==='held'&&(S.step===2||S.step===4)){S.mode='releasing';S.slip=false;render()}}
+function onLimit(){
+  if(S.step===0){S.firstPeak=S.peak;S.step=1}
+  else if(S.step===3)S.asked=true;
+  render();
+}
+function onReturned(){if(S.slip){S.slip=false;return}if(S.step===2||S.step===4){S.step++;if(S.step===5){$('deck').classList.add('on')}render()}}
+const pullBtn=$('pullBtn');
+pullBtn.addEventListener('pointerdown',e=>{pullBtn.setPointerCapture(e.pointerId);if(S.step===2||S.step===4)release();else holdStart()});
+['pointerup','pointercancel'].forEach(t=>pullBtn.addEventListener(t,holdEnd));
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();if(S.step===2||S.step===4)release();else holdStart()}});
+addEventListener('keyup',e=>{if(e.code==='Space')holdEnd()});
+/* ---------- flight deck ---------- */
+$('genSw').onclick=()=>{if(S.step!==5)return;audio();clickSnd();S.gen=true;$('genSw').className='pb latched';$('genTxt').textContent='Switch latched. OFF light is out.';S.step=6;render()};
+$('startBtn').onclick=()=>{audio();humOn();S.run=true;$('startBtn').disabled=true;setView('engine')};
+/* ---------- UI ---------- */
+function feedback(msg,kind){const f=$('fb');if(!f)return;f.className='fb'+(msg?' on '+kind:'');f.innerHTML=msg}
+function ask(opts,correct,onOk,why){
+  return '<div class="opts">'+opts.map((o,i)=>`<button class="btn" data-a="${i}">${o}</button>`).join('')+'</div>'
+}
+let answer=null;
+function render(){
+  $('steps').innerHTML=STEPS.map((s,i)=>`<li class="${S.ended?'done':i<S.step?'done':i===S.step?'cur':''}" title="Step ${s.l}">${i<S.step||S.ended?'✓':s.l}</li>`).join('');
+  const s=STEPS[Math.min(S.step,6)];answer=null;
+  let h='';
+  if(S.ended){
+    const t=Math.round((performance.now()-S.t0)/1000);
+    h=S.ended==='ok'?`<div class="tag">Procedure complete</div><h2>IDG is securely connected.</h2><div class="result">${S.mistakes===0?'Clean run':S.mistakes+' error'+(S.mistakes>1?'s':'')}</div><p class="hint">Time ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}. Turn on "Practise a fault" and restart to try the rejection case.</p>`
+     :`<div class="tag">Procedure stopped · fault found</div><h2>IDG rejected at step (d).</h2><div class="result">${S.fault==='click'?'Click on 2nd pull':'Force not less'}</div>${TASKS}<p class="hint">Errors this run: ${S.mistakes}. Restart to try again.</p>`;
+    h+='<button class="btn primary" id="again" style="margin-top:12px">Run again</button>';
+  }else{
+    h=`<div class="tag">Step (${s.l}) of (g)</div><h2>${s.t}</h2>${s.note?`<div class="note"><b>NOTE:</b> ${s.note}</div>`:''}`;
+    if(S.step===3&&S.asked){h+=`<p class="hint">Ring at the outer limit. What is your finding?</p>`+ask(['No click, and less force than the first pull. Continue.','There was a click. Replace the IDG.','The force was not less than the first pull. Replace the IDG.']);
+      answer=i=>{const right=S.fault==='click'?1:S.fault==='force'?2:0;
+        if(i===right){if(S.fault){S.ended='reject';render()}else{S.asked=false;S.step=4;render()}}
+        else{S.mistakes++;feedback(S.fault?'Not quite. Look again: '+(S.fault==='click'?'a click sounded on this pull.':'the force bar went past the white mark from your first pull.'):'Not quite. There was no click this time, and the force stayed below the white mark from the first pull.','bad')}}}
+    else if(S.step===1){h+=`<p class="hint">Did you feel the click near the outer limit?</p>`+ask(['Yes, a click near the outer limit, and the ring moved smoothly.','No click was felt.']);
+      answer=i=>{if(i===0){S.step=2;render()}else{S.mistakes++;feedback('A click did occur at about 86 % travel. Watch and listen for it. If the ring does not click on the first pull, stop and refer to the AMM.','bad')}}}
+    else if(S.step===6&&S.asked){h+=`<p class="hint">Readouts are stable. Are AC-V and FREQ within limits?</p>`+ask([`Yes. ${S.v.toFixed(0)} V is within 110 to 120 and ${S.f.toFixed(0)} Hz is within 395 to 405.`,'No, the readouts are out of limits.']);
+      answer=i=>{if(i===0){S.ended='ok';render()}else{S.mistakes++;feedback('Check again: both values are inside the limits.','bad')}}}
+    else if(s.hint)h+=`<p class="hint">${s.hint}</p>`;
+    if(S.step===3&&!S.asked)h+=`<p class="small">${S.fault?'Fault practice is on for this run.':''}</p>`;
+  }
+  card.innerHTML=h+'<div class="fb" id="fb"></div>';
+  card.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>answer&&answer(+b.dataset.a));
+  const ag=$('again');if(ag)ag.onclick=reset;
+  const pulling=S.step===0||S.step===3,rel=S.step===2||S.step===4;
+  pullBtn.textContent=rel?'Release ring slowly':'Hold to pull ring';
+  pullBtn.disabled=S.ended||!(pulling&&!S.asked||rel);
+  $('startBtn').disabled=!(S.step===6&&!S.run);
+}
+$('restart').onclick=reset;$('faultTog').onchange=reset;
+/* ---------- loop ---------- */
+const tmp=new THREE.Vector3(),mk=$('marker'),cfx=$('clickfx');
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+function screen(v){tmp.copy(v).project(cam);return[(tmp.x+1)/2*stage.clientWidth,(1-tmp.y)/2*stage.clientHeight,tmp.z]}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(S.mode==='pulling'){S.pull=Math.min(1,S.pull+dt*.42);S.force=forceAt(S.pull);S.peak=Math.max(S.peak,S.force);
+    if(!S.clicked&&S.pull>=.86&&clickExpected()){S.clicked=true;clickSnd();cfx.classList.remove('on');void cfx.offsetWidth;cfx.classList.add('on')}
+    if(S.pull>=1){S.mode='held';onLimit()}}
+  else if(S.mode==='releasing'){S.pull=Math.max(0,S.pull-dt*.3);S.force*=.9;if(S.pull===0){S.mode='idle';onReturned()}}
+  else if(S.mode==='idle')S.force*=.9;
+  ringG.position.copy(ringBase).addScaledVector(dir,S.pull*.13);
+  ringMat.emissive.setHex(S.step<=4&&!S.ended?(Math.sin(now/250)>0?0x6a0a05:0x300000):0x300000);
+  // engine run
+  if(S.run){S.spool=Math.min(1,S.spool+dt/7);const sp=S.spool;fan.rotation.z-=dt*sp*14;
+    const n2=sp*68.4,on=sp>.55,k=on?Math.min(1,(sp-.55)/.35):0;
+    S.v=115.6*k+(k===1?Math.sin(now/700)*.4:0);S.f=400.2*k+(k===1?Math.sin(now/900)*.3:0);
+    $('engState').textContent=sp<1?'STARTING':'IDLE';$('n2').textContent=n2.toFixed(1)+' %';
+    $('acv').textContent=S.v.toFixed(0);$('freq').textContent=S.f.toFixed(0);
+    $('acv').className=$('freq').className=k===1?'g':'';
+    if(hum){hum.o.frequency.value=40+sp*80;hum.g.gain.value=.04*sp}
+    if(sp===1){S.stable+=dt;if(S.stable>1.5&&!S.asked&&S.step===6){S.asked=true;render()}}}
+  // camera
+  tgt.lerp(goal.t,.08);cur.r+=(goal.r-cur.r)*.08;cur.th+=(goal.th-cur.th)*.08;cur.ph+=(goal.ph-cur.ph)*.08;
+  cam.position.set(tgt.x+cur.r*Math.sin(cur.ph)*Math.sin(cur.th),Math.max(.25,tgt.y+cur.r*Math.cos(cur.ph)),tgt.z+cur.r*Math.sin(cur.ph)*Math.cos(cur.th));cam.lookAt(tgt);
+  // overlays
+  ring.getWorldPosition(tmp);const p=screen(tmp);
+  const showM=S.step<=4&&!S.ended&&p[2]<1;mk.style.display=showM?'grid':'none';
+  if(showM){mk.textContent=STEPS[S.step].l;mk.style.transform=`translate(${p[0]+34}px,${p[1]-34}px)`}
+  cfx.style.left=p[0]+'px';cfx.style.top=p[1]+'px';
+  $('travelBar').style.width=(S.pull*100)+'%';$('travelTxt').textContent=Math.round(S.pull*100)+' %';
+  $('forceBar').style.width=Math.min(100,S.force*90)+'%';
+  if(S.firstPeak){const m=$('firstMark');m.style.display='block';m.style.left=Math.min(100,S.firstPeak*90)+'%'}
+  $('forceTxt').textContent=S.firstPeak?'white mark = first pull peak':'';
+  R.render(scene,cam);requestAnimationFrame(frame);
+}
+reset();resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

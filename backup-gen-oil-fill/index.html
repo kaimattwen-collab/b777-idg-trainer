@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup Generator Oil Fill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: procedural and exact, a live AMM task card under the nacelle
+   IDEA: backup generator oil fill (ThingLink Parts 1-3 joined) at the shared IDG / backup generator service panel
+   PICTURE: view from below the nacelle; latch panel 415JB opens on four valves, two IDG and two backup generator
+   COLOUR and TYPE: hangar graphite, safety yellow accent, amber oil, MFD green; Barlow Condensed placards + Barlow
+   LAYOUT: stage left with tool tray, gauges and MFD; task card column right */
+:root{color-scheme:dark;--bg:#111418;--panel:#181c22;--line:#2a3038;--ink:#e9edf2;--mute:#9aa4b1;--acc:#ffc629;--ok:#4cc38a;--bad:#ff6b5e;--amb:#ffab2e;--oil:#d99a2b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;height:100vh}
+.stage{position:relative;overflow:hidden;background:#1a1f26;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas.hot{cursor:pointer}
+.hud-top{position:absolute;left:16px;top:14px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;background:#0d1014cc;border:1px solid var(--line);padding:8px 10px;border-radius:6px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.lbl{position:absolute;left:0;top:0;pointer-events:none;font:600 12px "Barlow Condensed";color:#fff;background:#0d1014d9;border:1px solid #3a414b;padding:3px 6px;border-radius:4px;white-space:nowrap;display:none}
+.lbl.on{display:block}
+.lbl.bug{border-color:var(--acc)}
+.tray{position:absolute;left:16px;top:56px;display:grid;gap:6px;width:200px}
+.tray h3{margin:0;font:600 13px "Barlow Condensed";color:var(--mute);letter-spacing:.04em}
+.tl{font:500 14px/1.2 Barlow;text-align:left;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0d1014e6;color:var(--ink);cursor:pointer}
+.tl small{display:block;color:var(--mute);font-size:12px}
+.tl.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.tl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hud-bottom{position:absolute;left:16px;right:16px;bottom:16px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.gauge{background:#0d1014ee;border:1px solid var(--line);border-radius:10px;padding:10px 14px;width:330px;display:none}
+.gauge.on{display:block}
+.gauge label{display:flex;justify-content:space-between;font:600 13px "Barlow Condensed";color:var(--mute);margin:6px 0 4px}
+.gauge label b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{position:relative;height:12px;background:#262c34;border-radius:6px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--oil);border-radius:6px;width:0}
+.bar.p i{background:var(--acc)}
+.bar s{position:absolute;top:0;bottom:0;background:#4cc38a40;border-left:2px solid var(--ok);border-right:2px solid var(--ok)}
+.gauge input{width:100%;accent-color:var(--acc);height:28px}
+.gauge .row{display:flex;gap:8px;margin-top:8px}
+.gauge .row .btn{flex:1}
+.big{font:700 26px/1.1 "Barlow Condensed";color:var(--acc)}
+.mfd{position:absolute;right:16px;top:56px;width:340px;background:#05070a;border:6px solid #2b3036;border-radius:10px;padding:12px 14px;font:600 15px "Barlow Condensed";color:#d8f5ff;display:none;box-shadow:0 18px 40px #0008}
+.mfd.on{display:block}
+.mfd h4{margin:0 0 8px;color:#fff;letter-spacing:.06em;font-size:15px;text-align:center}
+.mfd table{width:100%;border-collapse:collapse}
+.mfd td{padding:3px 4px;border-bottom:1px solid #1d2a33}
+.mfd td:last-child{text-align:right}
+.mfd .n{color:#3fe07a}.mfd .s{color:#ffb21f}
+.btn{font:600 16px Barlow;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:#222831;color:var(--ink);cursor:pointer}
+.btn:hover{background:#2b323c}
+.btn:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.primary{background:var(--acc);color:#14110a;border-color:var(--acc)}
+.btn.primary:hover{background:#ffd457}
+.views{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.views .btn{padding:8px 12px;font-size:14px;background:#0d1014e6}
+.side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+.side header{padding:18px 22px 12px;border-bottom:1px solid var(--line)}
+.side h1{margin:0;font:700 30px/1.05 "Barlow Condensed",sans-serif;text-wrap:balance}
+.side header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.sel{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+select{font:500 15px Barlow;min-height:40px;background:#222831;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.steps{list-style:none;margin:0;padding:10px 22px;display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line);align-items:center}
+.steps li{min-width:34px;height:30px;padding:0 6px;border-radius:6px;display:grid;place-items:center;font:700 14px "Barlow Condensed";background:#232931;color:#6b7480;border:1px solid var(--line)}
+.steps li.done{background:#173a2a;color:var(--ok);border-color:#235c42}
+.steps li.cur{background:var(--acc);color:#14110a;border-color:var(--acc)}
+.steps li.part{background:none;border:0;color:var(--mute);font-weight:600;min-width:0;padding:0 2px}
+.card{padding:18px 22px;flex:1}
+.card .tag{font:600 13px "Barlow Condensed";color:var(--acc);letter-spacing:.03em}
+.card h2{margin:4px 0 10px;font:600 20px/1.3 Barlow;text-wrap:pretty}
+.box{padding:10px 12px;border-radius:6px;font-size:14px;margin:10px 0;line-height:1.45}
+.box b{display:block;font:700 13px "Barlow Condensed";letter-spacing:.06em;margin-bottom:2px}
+.caution{background:#33270f;border:1px solid #6b5014;color:#ffe2a8}.caution b{color:var(--amb)}
+.warning{background:#3a1715;border:1px solid #7a2a24;color:#ffd2cc}.warning b{color:var(--bad)}
+.note{background:#1f252d;border-left:3px solid #6aa7ff;color:#d6dbe1}.note b{color:#8dbbff}
+.info{background:#1d2430;border:1px solid #33405a;color:#dbe6f5}.info b{color:#9cc2ff}
+.sub{font-size:15px;color:#d3d9e0;margin:6px 0 0;padding-left:4px;list-style:none}
+.sub li{margin:4px 0}
+.hint{color:var(--mute);font-size:15px;margin:12px 0}
+.hint b{color:var(--ink)}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opts .btn{text-align:left;width:100%;font-weight:500;font-size:15px}
+.fb{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
+.fb.on{display:block}.fb.good{background:#173a2a;color:#bdf0d6}.fb.bad{background:#3d1d1a;color:#ffd2cc}
+table.res{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+table.res td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.side footer{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);cursor:pointer;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+.side footer .btn{margin-left:auto}
+.small{font-size:13px;color:#7d8794;margin:0}
+.result{font:700 38px/1 "Barlow Condensed";margin:6px 0}
+</style>
+</head>
+<body>
+<a href="../" style="position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:50;font:600 13px Barlow,sans-serif;color:#14110a;background:#ffc629;padding:6px 12px;border-radius:999px;text-decoration:none">&larr; All simulations</a>
+<div class="app">
+  <section class="stage" id="stage">
+    <canvas id="c" aria-label="3D view under the engine nacelle with the IDG and backup generator service valves"></canvas>
+    <div class="hud-top"><span class="chip" id="chipEng"><b>B777-300ER</b></span><span class="chip">Drag to look · scroll to zoom</span></div>
+    <div class="tray" id="tray"></div>
+    <div id="labels"></div>
+    <div class="mfd" id="mfd"><h4>ELECTRICAL MAINTENANCE PAGE</h4><table id="mfdT"></table></div>
+    <div class="hud-bottom">
+      <div class="gauge" id="fillG">
+        <label><span>Dispenser regulator (COM-1537)</span><b id="regOut">3 psi</b></label>
+        <input type="range" id="reg" min="0" max="30" step="1" value="3" aria-label="Dispenser pressure regulator">
+        <label><span>Fill pressure (5 to 15 psi)</span><b id="pOut">0 psi</b></label><div class="bar p"><i id="pBar"></i><s style="left:16.7%;width:33.3%"></s></div>
+        <label><span>Backup generator oil</span><b id="lvOut"></b></label><div class="bar"><i id="lvBar"></i></div>
+        <label><span>Out of overflow hose</span><b id="qOut">0.00 qt</b></label><div class="bar"><i id="qBar"></i></div>
+        <div class="row"><button class="btn primary" id="pumpBtn">Start pump</button></div>
+      </div>
+      <div class="gauge" id="drainG">
+        <label><span>Overflow hose (STD-1404)</span><b id="flowOut"></b></label>
+        <div class="big" id="flowBig">—</div>
+        <small class="small">Simulated time runs 6× faster.</small>
+      </div>
+      <div class="views"><button class="btn" data-view="valves">Valves</button><button class="btn" data-view="under">Under nacelle</button><button class="btn" data-view="wide">Wide</button></div>
+    </div>
+  </section>
+  <aside class="side">
+    <header>
+      <h1>Backup generator oil fill</h1>
+      <p>TASK 12-13-07-600-801 · 777-300ER (SIA 901-999), GE90 · Figure 301 Sheet 1</p>
+      <div class="sel"><select id="sideSel" aria-label="Engine"><option value="L">Left engine</option><option value="R">Right engine</option></select></div>
+    </header>
+    <ol class="steps" id="steps"></ol>
+    <div class="card" id="card" aria-live="polite"></div>
+    <footer>
+      <label class="tog"><input type="checkbox" id="faultTog"> Practise with faults</label>
+      <button class="btn" id="restart">Restart</button>
+      <p class="small">Training trial. Text from the SIA 777 AMM 12-13-07 (scanned copy, read by OCR). Joins ThingLink scenes "Backup Gen Oil Fill" Parts 1–3. Steps (2) and (16) apply to Trent airplanes only and are left out. 3D model is representative. Always work from the current AMM.</p>
+    </footer>
+  </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const LABS=['(1)','(3)','(4)','(5)','(6)','(7)','(8)','(9)','(10)','(11)','(12)','(13)','(14)','(15)','(17)'];
+const [P1,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12,P13,P14,P15,P17]=LABS.map((_,i)=>i);
+const PART={[P6]:'Part 2 ›',[P11]:'Part 3 ›'};
+const PANEL={L:'415JB Thrust Reverser Latch Panel, Left Engine',R:'425JB Thrust Reverser Latch Panel, Right Engine'},PNO={L:'415JB',R:'425JB'};
+const box=(k,t,l)=>`<div class="box ${k}"><b>${l||k.toUpperCase()}</b>${t}</div>`;
+const W_HOT='DO NOT LET HOT OIL GET ON YOU. PUT ON CLOTHES, GOGGLES, AND EQUIPMENT FOR PROTECTION OR LET THE ENGINE BECOME COOL. HOT OIL CAN BURN YOU.';
+const W_RAG='BE CAREFUL WHEN YOU CONNECT THE OVERFLOW COUPLING TO THE OVERFLOW DRAIN VALVE, USE A RAG AROUND THE FITTING. THIS WILL PREVENT A SPRAY CAUSED BY PRESSURE IN THE BACKUP GENERATOR. HOT OIL CAN BURN YOU.';
+const C_REL='THE OIL OVERFLOW HOSE AND COUPLING MUST BE CONNECTED TO THE OIL OVERFLOW DRAIN VALVE TO RELEASE INTERNAL PRESSURE IN THE BACKUP GENERATOR. THE OVERFLOW HOSE AND COUPLING MUST REMAIN CONNECTED TO THE OVERFLOW DRAIN VALVE UNTIL SERVICING IS COMPLETED AND OIL OVERFLOW HAS SLOWED TO A FEW DROPS A MINUTE. FAILURE TO DO THIS CAN RESULT IN OVERFILLING WITH OIL, WHICH CAN CAUSE THE BACKUP GENERATOR TO BE DAMAGED DURING OPERATION.';
+const C_MIX='DO NOT MIX TYPES OR BRAND NAMES OF OIL IN THE BACKUP GENERATOR. INCORRECT OILS CAN CAUSE DAMAGE TO THE BACKUP GENERATOR.';
+const C_HYG='ENGINE OILS ARE HYGROSCOPIC AND CAN ABSORB WATER WHEN EXPOSED TO ATMOSPHERIC CONDITIONS. OIL SERVICING WITH OIL FILL CARTS, DIRTY OR OPEN OIL CANS SUBJECTED TO ATMOSPHERIC CONTAMINATION HAVE BEEN FOUND TO INTRODUCE OIL WITH LARGE AMOUNTS WATER AND AIRBORNE HARD PARTICLE CONTAMINATION INTO THE ENGINE AND ASSOCIATED EQUIPMENT OIL SYSTEMS. THIS CAN LEAD TO EARLY BEARING AND GEAR FAILURE.';
+const C_DROP='OBJECTS DROPPED INTO THE OPEN PORTS OF THE SERVICE CART OR ENGINE OIL TANK CAN CAUSE DAMAGE AND FAILURE.';
+const C_REM='DO NOT REMOVE THE OIL OVERFLOW HOSE AND COUPLING FROM THE OVERFLOW DRAIN VALVE UNTIL SERVICING IS COMPLETED AND OIL OVERFLOW HAS SLOWED TO A FEW DROPS A MINUTE. FAILURE TO DO THIS CAN RESULT IN OVERFILLING WITH OIL, WHICH CAN CAUSE THE BACKUP GENERATOR TO BE DAMAGED DURING OPERATION.';
+const C_SG='USE THE SIGHTGLASS TO MAKE SURE THAT THE OIL LEVEL IN THE BACKUP GENERATOR IS CORRECT. LOW OIL AND TOO MUCH OIL CAN CAUSE A "SERVICE" INDICATION ON THE ELECTRICAL MAINTENANCE PAGE. INCORRECT QUANTITIES OF OIL CAUSE DAMAGE TO THE BACKUP GENERATOR.';
+const FAULTS={fillLeak:'Backup generator pressure fill valve leaking',drainLeak:'Backup generator overflow drain valve leaking',service:'MFD shows SERVICE for BACKUP GEN oil level'};
+const S={};
+/* ---------- three.js ---------- */
+const stage=$('stage'),canvas=$('c'),card=$('card');
+const R3=new THREE.WebGLRenderer({canvas,antialias:true});
+R3.setPixelRatio(Math.min(devicePixelRatio,2));R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9c4cf);scene.fog=new THREE.Fog(0xb9c4cf,25,70);
+const cam=new THREE.PerspectiveCamera(48,1,.01,150);
+scene.add(new THREE.HemisphereLight(0xf2f6fb,0x6b6a64,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(8,16,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});scene.add(sun);
+const M=(c,m=.5,r=.5,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:m,roughness:r},o));
+const metal=M(0x8f969e,.75,.35),dark=M(0x3f454c,.6,.5),white=M(0xeceef0,.15,.5,{side:THREE.DoubleSide}),inner=M(0x8a9198,.5,.6,{side:THREE.DoubleSide});
+const mesh=(g,m,p=[0,0,0],par=scene)=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.castShadow=o.receiveShadow=true;par.add(o);return o};
+const floor=mesh(new THREE.PlaneGeometry(140,140),M(0x8d8f8c,0,.95));floor.rotation.x=-Math.PI/2;
+mesh(new THREE.BoxGeometry(40,14,1),M(0x2f4a3c,.2,.8),[0,7,-30]);
+for(let i=0;i<10;i++)mesh(new THREE.BoxGeometry(.5,.8,.5),M(0xf07a24,.1,.6),[8+i*.8,.4,-12+(i%3)]);
+const eng=new THREE.Group();eng.position.set(0,2.9,0);scene.add(eng);
+const tube=(rt,rb,h,m,z,open=false)=>{const o=mesh(new THREE.CylinderGeometry(rt,rb,h,56,1,open),m,[0,0,z],eng);o.rotation.x=Math.PI/2;return o};
+tube(1.98,1.98,.7,white,2.95,true);mesh(new THREE.TorusGeometry(1.94,.13,16,64),white,[0,0,3.3],eng);
+tube(1.82,1.82,1.3,inner,2.3,true);tube(1.75,1.0,.7,dark,1.3);tube(1.0,.86,3.4,metal,-.4);tube(1.0,.78,.9,M(0x6d7379,.7,.4),-2.5,true);
+const plug=mesh(new THREE.ConeGeometry(.6,1.3,32),dark,[0,0,-3.4],eng);plug.rotation.x=-Math.PI/2;
+const spin=mesh(new THREE.ConeGeometry(.5,1.0,32),M(0x2c3035,.6,.35),[0,0,2.95],eng);spin.rotation.x=Math.PI/2;
+const fan=new THREE.Group();fan.position.z=2.4;eng.add(fan);
+for(let i=0;i<22;i++){const b=mesh(new THREE.BoxGeometry(.42,1.25,.04),M(0x50565e,.85,.28),[0,0,0],fan);const a=i/22*Math.PI*2;b.position.set(Math.sin(a)*1.1,Math.cos(a)*1.1,0);b.rotation.set(0,.6,-a)}
+const shell=(r1,r2,len,z,ts,tl)=>{const m=mesh(new THREE.CylinderGeometry(r1,r2,len,48,1,true,ts,tl),white,[0,0,z],eng);m.rotation.x=Math.PI/2;return m};
+const GAP=.15;
+shell(2.0,2.0,2.2,1.5,GAP,Math.PI*2-2*GAP);shell(2.0,1.65,2.4,-.8,GAP,Math.PI*2-2*GAP);
+const rAt=z=>z>.4?2.0:2.0-.35*((.4-z)/2.4);
+for(const [z0,z1] of [[-2.0,-.83],[-.37,2.6]]){const zc=(z0+z1)/2;mesh(new THREE.BoxGeometry(.6,.04,z1-z0),M(0xdfe2e5,.2,.5),[0,-rAt(zc)+.01,zc],eng)}
+const wing=new THREE.Group();wing.position.set(2,6.4,-1.8);wing.rotation.y=.28;scene.add(wing);
+mesh(new THREE.BoxGeometry(22,.42,4.6),M(0xd9dce0,.2,.55),[0,0,0],wing);
+mesh(new THREE.BoxGeometry(.6,1.8,4.4),white,[0,2.6,-.6],eng);
+const fus=mesh(new THREE.CylinderGeometry(3.1,3.1,40,48),M(0xf2f3f4,.1,.5),[-11,4.9,-4]);fus.rotation.x=Math.PI/2;
+const ZP=-.6,RP=rAt(ZP);
+const pnPv=new THREE.Group();pnPv.position.set(.3,-RP+.005,ZP);eng.add(pnPv);
+const panel=mesh(new THREE.BoxGeometry(.6,.02,.46),M(0xd6d9dc,.25,.5),[-.3,0,0],pnPv);panel.userData={t:'panel'};
+for(const x of [-.5,-.1])mesh(new THREE.BoxGeometry(.06,.012,.05),M(0x555b62,.7,.4),[x,-.015,.15],pnPv);
+mesh(new THREE.PlaneGeometry(.8,.6),M(0x2a2f35,.3,.8,{side:THREE.DoubleSide}),[0,-RP+.32,ZP],eng).rotation.x=Math.PI/2;
+const brY=-RP+.17;
+mesh(new THREE.BoxGeometry(.56,.025,.16),M(0x9aa1a8,.7,.4),[0,brY,ZP],eng);
+// four valves: IDG pair (left) and backup generator pair (right), per Figures 301
+const VAL=[['idgFill',-.2,'idg'],['idgDrain',-.1,'idg'],['bugDrain',.06,'bug'],['bugFill',.16,'bug']];
+const valves={},caps={},capHome={};
+VAL.forEach(([k,x,grp])=>{
+  const v=mesh(new THREE.CylinderGeometry(.026,.026,.07,20),M(grp==='bug'?0x7fc6e8:0xe8e6dc,.3,.4),[x,brY-.045,ZP+.02],eng);v.userData={t:'valve',k};valves[k]=v;
+  mesh(new THREE.CylinderGeometry(.022,.022,.03,6),M(0xb7bdc3,.8,.3),[x,brY-.002,ZP+.02],eng);
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x,brY+.01,ZP+.02),new THREE.Vector3(x+.02,brY+.15,ZP-.05),new THREE.Vector3(x+.08,brY+.4,ZP-.2)]),20,.008,8),M(0xd9d4b8,.4,.5),[0,0,0],eng);
+  const c=mesh(new THREE.CylinderGeometry(.029,.029,.03,20),M(grp==='bug'?0x2e5d86:0x8a8676,.3,.5),[x,brY-.095,ZP+.02],eng);c.userData={t:'cap',k};caps[k]=c;capHome[k]=c.position.clone();
+});
+const X={bugDrain:.06,bugFill:.16};
+const rag=mesh(new THREE.IcosahedronGeometry(.05,1),M(0xf3f1e6,0,1),[X.bugDrain,brY-.07,ZP+.02],eng);rag.scale.set(1,.7,1);rag.visible=false;
+const cplD=mesh(new THREE.CylinderGeometry(.03,.03,.05,16),M(0xc8cdd2,.85,.3),[X.bugDrain,brY-.1,ZP+.02],eng);
+const cplF=mesh(new THREE.CylinderGeometry(.03,.03,.05,16),M(0xd2b24a,.85,.3),[X.bugFill,brY-.1,ZP+.02],eng);
+const G0=-2.9;
+const pailG=new THREE.Group();eng.add(pailG);const pailHome=new THREE.Vector3(1.3,G0,.9),pailSet=new THREE.Vector3(.36,G0,ZP+.05);pailG.position.copy(pailHome);
+const pail=mesh(new THREE.CylinderGeometry(.16,.14,.38,28,1,true),M(0x2d6fb3,.1,.6,{side:THREE.DoubleSide}),[0,.19,0],pailG);pail.userData={t:'pail'};
+mesh(new THREE.CircleGeometry(.14,24),M(0x1d4a7a,.1,.6),[0,.005,0],pailG).rotation.x=-Math.PI/2;
+const pailOil=mesh(new THREE.CircleGeometry(.145,24),M(0x8a5a12,.2,.25),[0,.02,0],pailG);pailOil.rotation.x=-Math.PI/2;
+const cart=new THREE.Group();cart.position.set(-1.25,G0,-.2);eng.add(cart);
+mesh(new THREE.BoxGeometry(.5,.62,.42),M(0xc23a2c,.3,.55),[0,.42,0],cart);mesh(new THREE.BoxGeometry(.52,.04,.44),M(0x333333,.3,.6),[0,.75,0],cart);
+for(const a of [-.2,.2])for(const b of [-.16,.16]){const w=mesh(new THREE.CylinderGeometry(.06,.06,.04,16),M(0x222222,.2,.8),[a,.06,b],cart);w.rotation.x=Math.PI/2}
+mesh(new THREE.BoxGeometry(.04,.5,.04),metal,[-.22,1.0,0],cart);
+let drainHose=null,fillHose=null;const hoseM=M(0x1f2226,.2,.7),fillHoseM=M(0x2b2b2b,.2,.7);
+function setHose(which){
+  if(which==='drain'){if(drainHose){eng.remove(drainHose);drainHose.geometry.dispose();drainHose=null}
+    if(!S.hoseIn||S.drainOff)return;
+    const top=S.drainOn?new THREE.Vector3(X.bugDrain,brY-.125,ZP+.02):new THREE.Vector3(.25,G0+.9,ZP+.1);const end=new THREE.Vector3(pailSet.x,G0+.3,pailSet.z);
+    const pts=S.drainOn?[top,new THREE.Vector3(X.bugDrain+.04,brY-.35,ZP+.05),new THREE.Vector3(.34,G0+1.0,ZP+.05),new THREE.Vector3(end.x,G0+.6,end.z),end]:[top,new THREE.Vector3(.32,G0+.6,ZP+.08),end];
+    drainHose=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,.011,8),hoseM,[0,0,0],eng)}
+  else{if(fillHose){eng.remove(fillHose);fillHose.geometry.dispose();fillHose=null}
+    if(!S.fillOn)return;
+    const pts=[new THREE.Vector3(X.bugFill,brY-.125,ZP+.02),new THREE.Vector3(X.bugFill-.05,brY-.5,ZP+.05),new THREE.Vector3(-.7,G0+.9,-.2),new THREE.Vector3(-1.05,G0+.8,-.2)];
+    fillHose=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,.014,8),fillHoseM,[0,0,0],eng)}
+}
+const dropG=new THREE.SphereGeometry(.006,6,6),dropM=M(0xc98a1e,.3,.2,{emissive:0x3a2200});const drops=[];
+for(let i=0;i<80;i++){const d=new THREE.Mesh(dropG,dropM);d.visible=false;eng.add(d);drops.push({m:d,v:0,on:false,floor:0})}
+function emit(x,y,z,f){const d=drops.find(d=>!d.on);if(!d)return;d.on=true;d.v=0;d.floor=f;d.m.position.set(x+(Math.random()-.5)*.01,y,z+(Math.random()-.5)*.01);d.m.visible=true}
+const lamp=new THREE.PointLight(0xfff1d0,.8,3);lamp.position.set(.3,brY-.6,ZP+.4);eng.add(lamp);
+eng.updateMatrixWorld(true);
+const W=v=>eng.localToWorld(v.clone());
+const VIEWS={valves:{t:W(new THREE.Vector3(0,brY-.06,ZP)).toArray(),r:.8,th:.55,ph:2.7},under:{t:W(new THREE.Vector3(0,-1.7,ZP)).toArray(),r:2.6,th:.9,ph:2.1},wide:{t:[0,2.2,0],r:12,th:.75,ph:1.5}};
+const tgt=new THREE.Vector3(...VIEWS.wide.t),goal={t:tgt.clone(),r:12,th:.75,ph:1.5},cur={r:12,th:.75,ph:1.5};
+function setView(k){const v=VIEWS[k];goal.t.set(...v.t);Object.assign(goal,{r:v.r,th:v.th,ph:v.ph})}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+/* labels */
+const LBL=[];function label(txt,v,when,cls,par){const d=document.createElement('div');d.className='lbl'+(cls?' '+cls:'');d.textContent=txt;$('labels').appendChild(d);const l={d,v,when,par:par||eng};LBL.push(l);return l}
+const lbPanel=label('',new THREE.Vector3(0,-RP-.05,ZP),()=>S.step===P1||S.step===P17);
+const near=()=>S.panelOpen&&cur.r<1.6&&S.step<P15;
+label('IDG VALVES',new THREE.Vector3(-.15,brY-.15,ZP+.02),near);
+label('BACKUP GEN · OVERFLOW DRAIN',new THREE.Vector3(X.bugDrain-.02,brY-.2,ZP+.02),near,'bug');
+label('BACKUP GEN · PRESSURE FILL',new THREE.Vector3(X.bugFill+.03,brY-.13,ZP+.02),near,'bug');
+label('Container STD-1055',new THREE.Vector3(0,.5,0),()=>S.step===P4,'',pailG);
+label('Dispenser COM-1537',new THREE.Vector3(-1.25,G0+.95,-.2),()=>S.step===P7||S.step===P8);
+/* tools */
+const TOOLS=[['hand','Hand','Caps, panel, disconnect'],['rag','Rag','Around a fitting'],['cplD','Overflow coupling','+ hose STD-1404'],['cplF','Fill coupling','+ COM-1537 pressure fill hose'],['wipe','Cotton wiper G00034','wet with isopropyl alcohol'],['air','Dry air / nitrogen','Blow dry']];
+function drawTray(){$('tray').innerHTML='<h3>Tools · pick one, then click the part</h3>'+TOOLS.map(([k,n,s])=>`<button class="tl${S.tool===k?' on':''}" data-tool="${k}">${n}<small>${s}</small></button>`).join('');
+  $('tray').querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;drawTray()})}
+/* audio */
+let ac=null;const audio=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}};
+function tick(v=.4){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*.04,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/150);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}
+/* state */
+const has=f=>S.faults.includes(f);
+function reset(){
+  Object.assign(S,{side:$('sideSel').value,step:P1,sub:0,mistakes:0,t0:performance.now(),tool:'hand',panelOpen:false,pan:0,capOff:{bugFill:false,bugDrain:false,idgFill:false,idgDrain:false},hoseIn:false,pailT:0,rag:false,drainOn:false,drainOff:false,fillOn:false,
+    wiped:false,dried:false,level:.82,qt:0,p:0,pump:false,flow:0,sim:0,dropsAt:null,findings:[],faults:[],ended:null,msg:'',dripT:0,lowWarned:false,hiWarned:false});
+  if($('faultTog').checked){const k=Object.keys(FAULTS);S.faults=[k[Math.floor(Math.random()*k.length)]]}
+  $('chipEng').innerHTML=`<b>B777-300ER</b> · GE90 · ${S.side==='L'?'Left':'Right'} engine · ${PNO[S.side]}`;
+  lbPanel.d.textContent=PNO[S.side];
+  Object.keys(caps).forEach(k=>caps[k].position.copy(capHome[k]));
+  pailG.position.copy(pailHome);setHose('drain');setHose('fill');drops.forEach(d=>{d.on=false;d.m.visible=false});
+  $('fillG').classList.remove('on');$('drainG').classList.remove('on');$('mfd').classList.remove('on');$('pumpBtn').textContent='Start pump';reg.value=3;
+  shufMemo={};drawTray();setView('wide');render();
+}
+function feedback(m,k){S.msg=m;S.msgK=k;const f=$('fb');if(f){f.className='fb'+(m?' on '+k:'');f.innerHTML=m}}
+function err(m){S.mistakes++;feedback(m,'bad')}
+function go(n){S.step=n;S.sub=0;feedback('');
+  if(n===P3||n===P5||n===P9)setView('valves');if(n===P4||n===P17)setView('under');
+  if(n===P8){$('fillG').classList.add('on');setView('under')}if(n===P9)$('fillG').classList.remove('on');
+  if(n===P15){$('drainG').classList.remove('on');drawMfd();$('mfd').classList.add('on')}if(n===P17)$('mfd').classList.remove('on');
+  render()}
+function drawMfd(){const sv=has('service');const row=(sd)=>{const bad=sv&&sd===S.side;return `<tr><td>BACKUP GEN ${sd} · OIL LEVEL</td><td class="${bad?'s':'n'}">${bad?'SERVICE':'NORMAL'}</td></tr>`};
+  $('mfdT').innerHTML=`<tr><td>IDG L · OIL TEMP</td><td class="n">NORMAL</td></tr><tr><td>IDG R · OIL TEMP</td><td class="n">NORMAL</td></tr>`+row('L')+row('R')+`<tr><td>BACKUP GEN · FILTER</td><td class="n">NORMAL</td></tr>`}
+/* interaction */
+let drag=null,moved=0;const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function pick(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);
+  const objs=[panel,pail,...Object.values(valves),...Object.values(caps),cplD,cplF,rag].filter(o=>o.visible);const h=ray.intersectObjects(objs,false)[0];if(!h)return null;
+  const o=h.object;if(o===cplD||o===rag)return{t:'valve',k:'bugDrain'};if(o===cplF)return{t:'valve',k:'bugFill'};return o.userData}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};moved=0});
+canvas.addEventListener('pointermove',e=>{if(!drag){canvas.classList.toggle('hot',!!pick(e));return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);goal.th-=dx*.006;goal.ph=Math.min(2.95,Math.max(.35,goal.ph-dy*.006));drag.x=e.clientX;drag.y=e.clientY});
+canvas.addEventListener('pointerup',e=>{const wd=moved>6;drag=null;if(wd)return;audio();const u=pick(e);if(u)act(u)});
+canvas.addEventListener('wheel',e=>{e.preventDefault();goal.r=Math.min(30,Math.max(.2,goal.r*(1+e.deltaY*.001)))},{passive:false});
+const VN={bugFill:'backup generator pressure fill valve',bugDrain:'backup generator overflow drain valve',idgFill:'IDG pressure fill valve',idgDrain:'IDG overflow drain valve'};
+const IDGERR=k=>`That is the ${VN[k]}. This task services the backup generator: use the blue valves on the right of the panel.`;
+function act(u){const s=S.step,t=S.tool;
+  if(u.t==='panel'){if(s===P1){if(t!=='hand')return err('Use your hand to open the panel.');S.panelOpen=true;tick();go(P3);return}
+    if(s===P17){if(t!=='hand')return err('Use your hand to close the panel.');S.panelOpen=false;tick();S.ended='ok';render();return}return}
+  if(!S.panelOpen)return;
+  if(u.t==='pail'){if(s===P4&&!S.hoseIn){S.hoseIn=true;tick();setHose('drain');render()}return}
+  const k=u.k,idg=k&&k.startsWith('idg');
+  if(u.t==='cap'){
+    if(s===P3&&S.sub===1){if(idg)return err(IDGERR(k));if(t!=='hand')return err('Open the dust caps by hand.');if(S.capOff[k])return;S.capOff[k]=true;tick();if(S.capOff.bugFill&&S.capOff.bugDrain)go(P4);else render();return}
+    if(s===P11&&t==='hand'){if(idg)return err(IDGERR(k));if(k!=='bugFill')return err('Not yet. Step (11) is the dust cap on the pressure fill valve.');S.capOff.bugFill=false;tick();go(P12);return}
+    if(s===P14&&t==='hand'){if(idg)return err(IDGERR(k));if(k!=='bugDrain')return;S.capOff.bugDrain=false;tick();go(P15);return}
+    return}
+  if(u.t==='valve'){
+    if(idg&&s>=P3&&s<=P14)return err(IDGERR(k));
+    if(s===P5){if(t==='rag'){if(k!=='bugDrain')return err('The rag goes around the overflow drain valve fitting, where you connect the overflow coupling.');S.rag=true;tick();render();return}
+      if(t==='cplD'){if(k!=='bugDrain')return err('That is the pressure fill valve. Connect the overflow coupling and hose to the overflow drain valve.');if(!S.rag)return err('WARNING: use a rag around the fitting before you connect the overflow coupling.');
+        S.drainOn=true;S.spurt=1;tick(.6);setHose('drain');go(P6);return}
+      if(t==='cplF')return err('This step connects the overflow coupling, not the fill coupling.');return}
+    if(s===P6&&S.sub===0){if(k==='bugDrain'&&(t==='wipe'||t==='air'))return feedback('The overflow fitting is already connected. Clean the pressure fill valve fitting.','bad');
+      if(k!=='bugFill')return;if(t==='wipe'){S.wiped=true;tick(.3);render()}else if(t==='air'){if(!S.wiped)return err('Wipe the fitting with the alcohol-wet cotton wiper first, then blow dry.');S.dried=true;tick(.3);S.sub=1;render()}return}
+    if(s===P7&&S.sub===1){if(t==='cplD')return err('That is the overflow coupling. Use the fill coupling of the dispenser.');if(t!=='cplF')return;if(k!=='bugFill')return err('The overflow drain valve is already in use. Connect the fill coupling to the pressure fill valve.');
+      S.fillOn=true;tick(.6);setHose('fill');go(P8);return}
+    if(s===P9){if(k==='bugDrain'&&t==='hand')return err('CAUTION: do not remove the oil overflow hose and coupling until servicing is completed and the overflow has slowed to a few drops a minute.');
+      if(k==='bugFill'&&t==='hand'){S.fillOn=false;tick(.6);setHose('fill');go(P10)}return}
+    if(s===P12&&k==='bugDrain'&&t==='hand'){if(S.dropsAt==null)return err('CAUTION not obeyed: the oil drainage has not slowed to a few drops a minute yet. Wait.');
+      S.drainOn=false;S.drainOff=true;S.rag=false;tick(.6);setHose('drain');$('drainG').classList.remove('on');go(P13);return}
+    if((s===P10||s===P11)&&k==='bugDrain'&&t==='hand')return err('Not yet. The overflow hose stays connected until the drainage slows to a few drops a minute (step 12).');
+  }
+}
+const reg=$('reg');
+reg.addEventListener('input',()=>{$('regOut').textContent=reg.value+' psi';if(S.pump){const v=+reg.value;
+  if(v>15&&!S.hiWarned){S.hiWarned=true;err('Above 15 psi. Fill the backup generator at 5 to 15 pounds per square inch.')}if(v<=15)S.hiWarned=false}});
+$('pumpBtn').onclick=()=>{audio();if(S.step!==P8)return;const v=+reg.value;
+  if(!S.pump){if(v>15)return err('Regulator set above 15 psi. Step (8): fill at 5 to 15 pounds per square inch.');if(v<5)return err('Regulator set below 5 psi. Step (8): fill at 5 to 15 pounds per square inch.');
+    S.pump=true;$('pumpBtn').textContent='Stop pump';feedback('')}
+  else{S.pump=false;$('pumpBtn').textContent='Start pump';
+    if(S.qt<1)err(`Only ${S.qt.toFixed(2)} qt has come out of the overflow hose. Fill until a minimum of 1.0 quart comes out.`);else go(P9)}};
+/* card */
+let answer=null,shufMemo={};
+function q(prompt,opts,fn){answer=fn;return `<p class="hint">${prompt}</p><div class="opts">${opts.map((o,i)=>`<button class="btn" data-a="${i}">${o}</button>`).join('')}</div>`}
+function qs(key,prompt,opts,right,ok,bad){if(!shufMemo[key])shufMemo[key]=opts.map((_,i)=>i).sort(()=>Math.random()-.5);const ord=shufMemo[key];
+  return q(prompt,ord.map(i=>opts[i]),j=>{const i=ord[j];if(i===right)ok();else err(typeof bad==='function'?bad(i):bad)})}
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function render(){
+  answer=null;const s=S.step,P=PANEL[S.side];
+  $('steps').innerHTML=LABS.map((l,i)=>(PART[i]?`<li class="part">${PART[i]}</li>`:'')+`<li class="${S.ended||i<s?'done':i===s?'cur':''}">${l}</li>`).join('');
+  let h='';
+  if(S.ended){const t=Math.round((performance.now()-S.t0)/1000);
+    if(S.ended==='service')h=`<div class="tag">Oil level check · SERVICE indication</div><h2>Do the backup generator oil level check from the sightglass.</h2><div class="result">Sightglass check</div>`+box('caution',C_SG)+`<p class="hint">This is section H of TASK 12-13-07-200-801. It opens the thrust reverser in sequence; it is not part of this trial.</p>`;
+    else h=`<div class="tag">Task complete</div><h2>Backup generator oil fill done. Access panel closed.</h2><div class="result">${S.mistakes?S.mistakes+' error'+(S.mistakes>1?'s':''):'Clean run'}</div>`;
+    h+=`<p class="hint">Time ${fmt(t)}. Errors: ${S.mistakes}.</p>`;
+    if(S.findings.length)h+=`<table class="res"><tr><td><b>Findings recorded</b></td></tr>${S.findings.map(f=>`<tr><td>${f}</td></tr>`).join('')}</table>`;
+    if(!S.faults.length)h+='<p class="hint">Turn on "Practise with faults" and restart to try a leaking valve or a SERVICE indication.</p>';
+    h+='<button class="btn primary" id="again" style="margin-top:12px">Run again</button>';
+  }else{
+    h=`<div class="tag">F. Procedure · ${s<P6?'Part 1':s<P11?'Part 2':'Part 3'}</div>`;
+    if(s===P1)h+=`<h2>(1) Open the applicable access panels:</h2><p class="hint"><b>${P}</b></p>`+box('note','Steps (2) and (16) open and close the VSCF Service Door, 414DR (424DR). They apply to Trent airplanes (SIA 005-007 … 506-599) only.','EFFECTIVITY')+`<p class="hint">Hand tool: click the panel under the nacelle (labelled ${PNO[S.side]}).</p>`;
+    else if(s===P3){h+=box('warning',W_HOT);
+      if(S.sub===0)h+=qs('ppe','The engine was shut down a short time ago. Before you start:',['Put on clothes, goggles and equipment for protection, or let the engine become cool.','Start now. Gloves are enough for a quick fill.','Start now, but keep your face away from the valves.'],0,()=>{S.sub=1;render()},'Read the WARNING again: clothes, goggles and equipment for protection, or let the engine become cool.');
+      else h+=`<h2>(3) Open the dust caps from the overflow and pressure fill valves.</h2><p class="hint">This panel has the IDG valves and the backup generator valves. Hand tool: open the two backup generator dust caps (${(S.capOff.bugFill?1:0)+(S.capOff.bugDrain?1:0)}/2).</p>`}
+    else if(s===P4){h+=`<h2>(4) Put the free end of the drain hose into an oil resistant container (5 gal)(19 Liter), STD-1055.</h2><p class="hint">Click the blue container to put it under the valves with the hose end in it.</p>`;if(S.hoseIn)go2(P5)}
+    else if(s===P5)h+=box('warning',W_RAG)+box('caution',C_REL)+`<h2>(5) Connect the overflow coupling and the hose, STD-1404 to the overflow drain valve.</h2><p class="hint">${S.rag?'Rag in place. ':''}Pick the tools from the tray and click the correct backup generator valve.</p>`;
+    else if(s===P6){h+=box('caution',C_MIX)+`<h2>(6) To avoid the Backup Generator oil contamination during oil servicing, refer to the steps that follow:</h2>`;
+      if(S.sub===0)h+=`<ul class="sub"><li>(a) Make sure the oil service area is clean. If necessary, wipe all engine service fittings with a clean cotton wiper, G00034 wet with isopropyl alcohol (C04-035) and blow dry with dry air or nitrogen to remove airborne contamination before oil servicing.</li></ul><p class="hint">Clean the pressure fill valve fitting: ${S.wiped?'✓ wiped. Now blow it dry.':'wipe it with the cotton wiper, then blow dry.'}</p>`;
+      else h+=box('caution',C_HYG)+box('caution',C_DROP)+`<ul class="sub"><li>(b) To avoid contamination in the oil service cart, do the steps that follow:</li><li>1) Cart must be serviced by the manufacturer recommendation.</li><li>2) The cart service fittings and access ports must be covered when not in use to prevent contamination.</li><li>3) All unused oil must be drained from the service cart when not in use.</li><li>4) Wipe the service cart fill cover and adjacent area with a clean, lint-free cloth wet with isopropyl alcohol (C04-035) and blow dry with dry air or nitrogen to remove airborne contamination before you open to service the cart with oil.</li><li>5) Always service the cart with fresh oil from a sealed, clean and dry container, opened immediately before you service the backup generator.</li></ul>`+
+        qs('cart','You find the cart with its fill port uncovered and old oil still in it. What do you do?',['Drain the unused oil, wipe the fill cover area with isopropyl alcohol and blow dry, then service the cart with fresh oil from a sealed container.','Use it. The oil is the same type.','Cover the port and use the oil in it.'],0,()=>go(P7),'That leaves contaminated oil in the cart. See (b) 1) to 5).')}
+    else if(s===P7){h+=`<h2>(7) Connect the fill coupling and pressure fill hose of the service engine oil servicing dispenser, COM-1537 to the pressure fill valve on the backup generator.</h2>`;
+      if(S.sub===0)h+=box('info','Backup generator oil on record: <b style="display:inline">D00068 (MIL-PRF-23699 Class STD), Brand A</b>.','SERVICE RECORD')+box('caution',C_MIX)+
+        qs('oil','Which dispenser do you connect?',['Dispenser 1 · D00068 (MIL-PRF-23699 Class STD) · Brand A','Dispenser 2 · D00068 (MIL-PRF-23699 Class STD) · Brand B','Dispenser 3 · D00071 (MIL-PRF-7808 Grade 3)','Dispenser 4 · D50377 (the IDG oil cart)'],0,()=>{S.sub=1;render()},
+          i=>i===1?'CAUTION: do not mix brand names of oil in the backup generator.':i===2?'CAUTION: do not mix types of oil. The backup generator has D00068 in it.':'D50377 is not listed for the backup generator. Step (8) uses D00068 or D00071, and do not mix types.');
+      else h+=`<p class="hint">Pick the fill coupling from the tray and click the backup generator pressure fill valve.</p>`}
+    else if(s===P8)h+=`<h2>(8) Use the service engine oil servicing dispenser, COM-1537 to fill the backup generator with oil, D00068 or oil, D00071 at 5 to 15 pounds per square inch.</h2>`+box('note','If you change the oil type or brand, contact the vendor, Hamilton Sundstrand, for their list of approved oils.')+
+      `<ul class="sub"><li>(a) Fill the backup generator with oil, D00068 or oil, D00071 until a minimum of 1.0 quart of oil comes out of the overflow hose.</li></ul><p class="hint">Set the regulator, start the pump, and stop it when at least 1.0 qt has come out of the overflow hose.</p>`;
+    else if(s===P9)h+=box('caution',C_REM)+`<h2>(9) Disconnect the service engine oil servicing dispenser, COM-1537 from the pressure fill valve on the backup generator.</h2><p class="hint">Hand tool: click the fill coupling.</p>`;
+    else if(s===P10)h+=`<h2>(10) Make sure that the pressure fill valve is fully closed and has no leakage.</h2>`+box('note','Faulty pressure fill valve can cause oil leakage and Backup Generator to dry wear.')+
+      qs('fl'+has('fillLeak'),'Watch the pressure fill valve for a few seconds. What is your finding?',['Fully closed, no leakage.','Leaking. Oil drips from the valve.'],has('fillLeak')?1:0,()=>{if(has('fillLeak'))S.findings.push('Backup generator pressure fill valve leaking (faulty valve: oil leakage and dry wear)');go(P11)},has('fillLeak')?'Look again: oil is dripping from the pressure fill valve.':'Look again: no oil is coming from the pressure fill valve.');
+    else if(s===P11)h+=`<h2>(11) Install the dust cap on the pressure fill valve.</h2><p class="hint">Hand tool: click the dust cap hanging from the pressure fill valve.</p>`;
+    else if(s===P12)h+=box('caution',C_REM)+`<h2>(12) Disconnect the overflow coupling and overflow hose from the overflow drain valve after oil drainage slows to a few drops a minute.</h2><p class="hint">Watch the overflow gauge. When the drainage is down to a few drops a minute, click the overflow coupling with the Hand tool.</p>`;
+    else if(s===P13)h+=`<h2>(13) Make sure that the overflow drain valve is fully closed and has no leakage.</h2>`+box('note','Faulty overflow drain valve can cause oil leakage and Backup Generator to dry wear.')+
+      qs('dl'+has('drainLeak'),'Watch the overflow drain valve for a few seconds. What is your finding?',['Fully closed, no leakage.','Leaking. Oil drips from the valve.'],has('drainLeak')?1:0,()=>{if(has('drainLeak'))S.findings.push('Backup generator overflow drain valve leaking (faulty valve: oil leakage and dry wear)');go(P14)},has('drainLeak')?'Look again: oil is dripping from the overflow drain valve.':'Look again: no oil is coming from the overflow drain valve.');
+    else if(s===P14)h+=`<h2>(14) Install the dust cap on the overflow drain valve.</h2><p class="hint">Hand tool: click the dust cap hanging from the overflow drain valve.</p>`;
+    else if(s===P15){h+=`<h2>(15) Do this task: Backup Generator Oil Level Check, TASK 12-13-07-200-801.</h2><ul class="sub"><li><b>G. Backup Generator Oil Level Check from the Multi Function Display (MFD)</b></li><li>(1) Get access to the electrical maintenance page (TASK 31-61-00-800-804).</li><li>(2) Make sure the electrical maintenance page display NORMAL for the BACKUP GEN oil level.</li></ul>`+box('caution',C_SG)+
+      `<ul class="sub"><li>(3) If the electrical maintenance page display SERVICE for the BACKUP GEN oil level, then do the check of the oil level from the sightglass.</li></ul>`+
+      qs('mfd'+has('service'),`Read the MFD. What does it show for BACKUP GEN ${S.side} oil level, and what do you do?`,['NORMAL. The oil level check is complete.','SERVICE. Do the oil level check from the sightglass.'],has('service')?1:0,
+        ()=>{if(has('service')){S.findings.push(`MFD: BACKUP GEN ${S.side} oil level SERVICE → sightglass check required`);S.ended='service';$('mfd').classList.remove('on');render()}else go(P17)},
+        has('service')?'Look again at the MFD: the applicable backup generator shows SERVICE.':'Look again at the MFD: it shows NORMAL.')}
+    else if(s===P17)h=`<div class="tag">F. Procedure · Part 3</div><h2>(17) Close the applicable access panels:</h2><p class="hint"><b>${P}</b></p><p class="hint">Hand tool: click the open panel.</p>`;
+  }
+  card.innerHTML=h+'<div class="fb" id="fb"></div>';
+  if(S.msg)feedback(S.msg,S.msgK);
+  card.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{audio();answer&&answer(+b.dataset.a)});
+  const ag=$('again');if(ag)ag.onclick=reset;
+}
+let g2=null;function go2(n){if(g2)return;g2=setTimeout(()=>{g2=null;if(S.step===n-1)go(n)},700)}
+$('restart').onclick=reset;['faultTog','sideSel'].forEach(id=>$(id).onchange=reset);
+/* loop */
+const tmp=new THREE.Vector3();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+let last=performance.now();const ease=(c,t,k)=>c+(t-c)*Math.min(1,k);
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  S.pan=ease(S.pan,S.panelOpen?1:0,dt*2.5);pnPv.rotation.z=S.pan*1.75;
+  S.pailT=ease(S.pailT,S.hoseIn?1:0,dt*2);pailG.position.lerpVectors(pailHome,pailSet,S.pailT);
+  for(const k of Object.keys(caps)){const off=S.capOff[k],hp=capHome[k],dx=k==='bugFill'?.06:-.06;caps[k].position.lerp(off?new THREE.Vector3(hp.x+dx,hp.y-.09,hp.z+.04):hp,Math.min(1,dt*6));caps[k].rotation.z=off?-Math.sign(dx)*.9:0}
+  rag.visible=S.rag;cplD.visible=S.drainOn;cplF.visible=S.fillOn;
+  const end=new THREE.Vector3(pailSet.x,G0+.3,pailSet.z);
+  if(S.step===P8){const target=S.pump?+reg.value:0;S.p=ease(S.p,target,dt*2.5);
+    if(S.pump){if(S.level<1)S.level=Math.min(1,S.level+S.p*.0012*dt*10);else{S.flow=S.p*.0075;S.qt+=S.flow*dt}}else S.flow*=Math.exp(-dt/1.5);
+    $('pOut').textContent=S.p.toFixed(0)+' psi';$('pBar').style.width=(S.p/30*100)+'%';$('pBar').style.background=S.p>15.5?'var(--bad)':'';
+    $('lvOut').textContent=S.level>=1?'FULL':Math.round(S.level*100)+' %';$('lvBar').style.width=(S.level*100)+'%';
+    $('qOut').textContent=S.qt.toFixed(2)+' qt';$('qBar').style.width=Math.min(100,S.qt/1.5*100)+'%'}
+  if(S.step>=P9&&S.step<=P12&&!S.ended){S.sim+=dt*6;S.flow*=Math.exp(-dt*6/25);
+    if(S.dropsAt==null&&S.flow<.0012)S.dropsAt=S.sim;
+    $('drainG').classList.add('on');
+    $('flowOut').textContent=S.dropsAt==null?'':'OK to disconnect';
+    $('flowBig').textContent=S.dropsAt!=null?'A few drops a minute':S.flow>.01?'Steady stream':'Dripping fast';$('flowBig').style.color=S.dropsAt!=null?'var(--ok)':''}
+  S.dripT+=dt;
+  const rate=S.drainOn?(S.step===P8?S.flow*300:S.flow*300)+(S.spurt>0?S.spurt*20:0):0;if(S.spurt>0)S.spurt=Math.max(0,S.spurt-dt*1.2);
+  if(rate>0&&Math.random()<rate*dt)emit(end.x,end.y,end.z,G0+.03);
+  if(S.drainOn&&S.dropsAt!=null&&S.dripT>1.2){S.dripT=0;emit(end.x,end.y,end.z,G0+.03)}
+  const leakF=has('fillLeak')&&!S.fillOn&&S.step>=P10&&S.capOff.bugFill,leakD=has('drainLeak')&&S.drainOff&&S.capOff.bugDrain;
+  if((leakF||leakD)&&S.dripT>.6){S.dripT=0;if(leakF)emit(X.bugFill,brY-.085,ZP+.02,G0+.01);if(leakD)emit(X.bugDrain,brY-.085,ZP+.02,G0+.01)}
+  drops.forEach(d=>{if(!d.on)return;d.v+=9.8*dt;d.m.position.y-=d.v*dt;if(d.m.position.y<d.floor){d.on=false;d.m.visible=false}});
+  pailOil.position.y=.02+Math.min(.1,S.qt*.03);
+  tgt.lerp(goal.t,.08);cur.r+=(goal.r-cur.r)*.08;cur.th+=(goal.th-cur.th)*.08;cur.ph+=(goal.ph-cur.ph)*.08;
+  cam.position.set(tgt.x+cur.r*Math.sin(cur.ph)*Math.sin(cur.th),Math.max(.25,tgt.y+cur.r*Math.cos(cur.ph)),tgt.z+cur.r*Math.sin(cur.ph)*Math.cos(cur.th));cam.lookAt(tgt);
+  LBL.forEach(l=>{let on=!S.ended&&l.when();if(on){tmp.copy(l.v);l.par.localToWorld(tmp);tmp.project(cam);if(tmp.z>1)on=false;else l.d.style.transform=`translate(${(tmp.x+1)/2*stage.clientWidth}px,${(1-tmp.y)/2*stage.clientHeight}px) translate(-50%,-130%)`}l.d.classList.toggle('on',on)});
+  R3.render(scene,cam);requestAnimationFrame(frame);
+}
+reset();resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

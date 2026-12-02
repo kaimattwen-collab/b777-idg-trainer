@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal Block Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: procedural and exact, a live AMM task card under hangar lights
+   IDEA: the AMM task run step by step against a 3D IDG power feeder terminal block
+   PICTURE: GE90-style nacelle opens; close-up of the IDG terminal block, four sleeved feeders (white, blue, yellow, red) running up to the firewall
+   COLOUR and TYPE: hangar graphite, safety yellow accent and focus box, red tags; Barlow Condensed placards + Barlow
+   LAYOUT: stage fills left with tool overlays; task card column right; stacks under 900px */
+:root{color-scheme:dark;--bg:#111418;--panel:#181c22;--line:#2a3038;--ink:#e9edf2;--mute:#9aa4b1;--acc:#ffc629;--ok:#4cc38a;--bad:#ff6b5e;--amb:#ffab2e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;height:100vh}
+.stage{position:relative;overflow:hidden;background:#1a1f26;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas.hot{cursor:pointer}
+.hud-top{position:absolute;left:16px;top:14px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;background:#0d1014cc;border:1px solid var(--line);padding:8px 10px;border-radius:6px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.lbl{position:absolute;left:0;top:0;pointer-events:none;font:600 12px "Barlow Condensed";color:#fff;background:#0d1014d9;border:1px solid #3a414b;padding:3px 6px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-140%);display:none}
+.lbl.on{display:block}
+.hud-bottom{position:absolute;left:16px;right:16px;bottom:16px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.tool{background:#0d1014ee;border:1px solid var(--line);border-radius:10px;padding:10px 14px;width:300px;display:none}
+.tool.on{display:block}
+.tool label{display:flex;justify-content:space-between;font:600 13px "Barlow Condensed";color:var(--mute);margin-bottom:4px}
+.tool output{font:700 28px/1.1 "Barlow Condensed";color:var(--acc);display:block;font-variant-numeric:tabular-nums}
+.tool input{width:100%;accent-color:var(--acc);height:28px}
+.tool small{color:var(--mute);font-size:13px}
+.btn{font:600 16px Barlow;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:#222831;color:var(--ink);cursor:pointer}
+.btn:hover{background:#2b323c}
+.btn:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.primary{background:var(--acc);color:#14110a;border-color:var(--acc)}
+.btn.primary:hover{background:#ffd457}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.views{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.views .btn{padding:8px 12px;font-size:14px;background:#0d1014e6}
+.side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+.side header{padding:18px 22px 12px;border-bottom:1px solid var(--line)}
+.side h1{margin:0;font:700 30px/1.05 "Barlow Condensed",sans-serif;text-wrap:balance}
+.side header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.sel{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+select{font:500 15px Barlow;min-height:40px;background:#222831;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.steps{list-style:none;margin:0;padding:10px 22px;display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.steps li{min-width:36px;height:30px;padding:0 6px;border-radius:6px;display:grid;place-items:center;font:700 14px "Barlow Condensed";background:#232931;color:#6b7480;border:1px solid var(--line)}
+.steps li.done{background:#173a2a;color:var(--ok);border-color:#235c42}
+.steps li.cur{background:var(--acc);color:#14110a;border-color:var(--acc)}
+.card{padding:18px 22px;flex:1}
+.card .tag{font:600 13px "Barlow Condensed";color:var(--acc);letter-spacing:.03em}
+.card h2{margin:4px 0 10px;font:600 20px/1.3 Barlow;text-wrap:pretty}
+.box{padding:10px 12px;border-radius:6px;font-size:14px;margin:10px 0;line-height:1.45}
+.box b{display:block;font:700 13px "Barlow Condensed";letter-spacing:.06em;margin-bottom:2px}
+.warning{background:#3a1715;border:1px solid #7a2a24;color:#ffd2cc}
+.warning b{color:var(--bad)}
+.note{background:#1f252d;border-left:3px solid #6aa7ff;color:#d6dbe1}
+.note b{color:#8dbbff}
+.sub{font-size:15px;color:#d3d9e0;margin:6px 0 0;padding-left:4px;list-style:none}
+.sub li{margin:4px 0}
+.hint{color:var(--mute);font-size:15px;margin:12px 0}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opts .btn{text-align:left;width:100%;font-weight:500;font-size:15px}
+.seqdone{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.seqdone li{font-size:14px;color:#bdf0d6;background:#173a2a;border-radius:6px;padding:6px 10px}
+.fb{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
+.fb.on{display:block}
+.fb.good{background:#173a2a;color:#bdf0d6}
+.fb.bad{background:#3d1d1a;color:#ffd2cc}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid #0006}
+table.res{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+table.res td{padding:6px 4px;border-bottom:1px solid var(--line)}
+table.res td:last-child{text-align:right;white-space:nowrap}
+.side footer{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);cursor:pointer;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+.side footer .btn{margin-left:auto}
+.small{font-size:13px;color:#7d8794;margin:0}
+.result{font:700 40px/1 "Barlow Condensed";margin:6px 0}
+@media(max-width:900px){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;height:auto}
+  .stage{height:64vh;min-height:420px}
+  .side{border-left:0;border-top:1px solid var(--line)}
+  .tool{width:100%}
+  .views{margin-left:0}
+}
+</style>
+</head>
+<body>
+<a href="../" style="position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:50;font:600 13px Barlow,sans-serif;color:#14110a;background:#ffc629;padding:6px 12px;border-radius:999px;text-decoration:none">&larr; All simulations</a>
+<div class="app">
+  <section class="stage" id="stage">
+    <canvas id="c" aria-label="3D view of the engine, IDG and power feeder terminal block"></canvas>
+    <div class="hud-top"><span class="chip" id="chipEng"><b>B777</b></span><span class="chip">Drag to look · scroll to zoom · yellow box = area to work on</span></div>
+    <div id="labels"></div>
+    <div class="hud-bottom">
+      <div class="tool" id="tool">
+        <label><span id="toolName">Torque wrench</span><span id="toolRange"></span></label>
+        <output id="toolOut">0 in-lb</output>
+        <input type="range" id="toolIn" aria-label="Torque setting">
+        <small id="toolHint">Set the torque, then click each fastener in the 3D view.</small>
+      </div>
+      <div class="views"><button class="btn" data-view="tb">Terminal block</button><button class="btn" data-view="cables">Cables</button><button class="btn" data-view="engine">Engine</button><button class="btn" data-view="wide">Wide</button></div>
+    </div>
+  </section>
+  <aside class="side">
+    <header>
+      <h1>Power feeder terminal block check</h1>
+      <p>TASK 24-11-01-200-804 · Effectivity SIA ALL · Figure 602</p>
+      <div class="sel">
+        <select id="varSel" aria-label="Airplane effectivity"><option value="G1">GE90 · SIA 301-399, 901-999</option><option value="RR">Trent · SIA 005-007 … 506-599</option></select>
+        <select id="sideSel" aria-label="Engine"><option value="L">Left engine</option><option value="R">Right engine</option></select>
+      </div>
+    </header>
+    <ol class="steps" id="steps"></ol>
+    <div class="card" id="card" aria-live="polite"></div>
+    <footer>
+      <label class="tog"><input type="checkbox" id="faultTog"> Practise with defects</label>
+      <button class="btn" id="restart">Restart</button>
+      <p class="small">Training trial. Text from the SIA 777 AMM, Rev 105, 05 Sep 2025. 3D model is representative, not to scale. Always work from the current AMM.</p>
+    </footer>
+  </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const VAR={
+ G1:{tr:true,open:[['slatRet','(a) Do this task: Retract the Leading Edge Slats, TASK 27-81-00-860-805.'],['slatDeact','(b) Do this task: Leading Edge Slat - Deactivation, TASK 27-81-00-040-801.'],['trDeact','(c) Do this task: G1: Thrust Reverser Deactivation For Ground Maintenance, TASK 78-31-00-040-806-H00.'],['cowlOpen','(d) G1: Open the Fan Cowl Panel (Selection), TASK 71-11-04-010-814-H00 · {cowl}'],['trOpen','(e) G1: Open the Thrust Reverser (Selection), TASK 78-31-00-010-816-H00 · {tr}']],
+  close:[['trClose','(a) G1: Close the Thrust Reverser (Selection), TASK 78-31-00-410-816-H00 · {tr}'],['cowlClose','(b) G1: Close the Fan Cowl Panel (Selection), TASK 71-11-04-410-814-H00 · {cowl}'],['trAct','(c) Do this task: G1: Thrust Reverser Activation After Ground Maintenance, TASK 78-31-00-440-805-H00.'],['slatReact','(d) Do this task: Leading Edge Slat Reactivation, TASK 27-81-00-440-801.']]},
+ RR:{tr:false,open:[['cowlOpen','RR: Open the Fan Cowl Panel (Selection), TASK 71-11-04-010-813-R00 · {cowl}']],close:[['cowlClose','RR: Close the Fan Cowl Panel (Selection), TASK 71-11-04-410-813-R00 · {cowl}']]}
+};
+const PANELS={L:{cowl:'413AL Left Fan Cowl Panel, Left Engine',tr:'415AL Left Thrust Reverser, Left Engine'},R:{cowl:'423AL Left Fan Cowl Panel, Right Engine',tr:'425AL Left Thrust Reverser, Right Engine'}};
+const WARN=w=>`DO ALL OF THE SPECIFIED TASKS IN THE CORRECT SEQUENCE TO ${w} THE THRUST REVERSER. IF YOU DO NOT OBEY THIS INSTRUCTION, INJURIES TO PERSONS AND DAMAGE TO EQUIPMENT CAN OCCUR.`;
+const CAB=[{n:'Neutral',c:0xf4f4f0,css:'#f4f4f0',r:.006},{n:'T3',c:0x2f6fd6,css:'#2f6fd6',r:.009},{n:'T2',c:0xf2c522,css:'#f2c522',r:.009},{n:'T1',c:0xd9342b,css:'#d9342b',r:.009}];
+const LABS=['D','E(1)','2(a)','2(b)','2(c)','2(d)','2(e)','2(f)','2(g)','(3)(4)','E(5)','F'];
+const [SD,S1,SA,SB,SC,SDD,SE,SF,SG,S34,S5,SFF]=LABS.map((_,i)=>i);
+const FAULTS={sleeve:'Overheated identification sleeve',lug:'Overheated terminal lug',block:'Overheated / cracked terminal block',chafe:'Damaged feeder cable',stud:'Loose terminal stud',clear:'Cable clearance below 0.5 in.',compound:'Cracked torque indicator compound'};
+const box=(k,t)=>`<div class="box ${k}"><b>${k.toUpperCase()}</b>${t}</div>`;
+const S={};let V=VAR.G1;
+const fill=t=>t.replace('{cowl}',PANELS[S.side].cowl).replace('{tr}',PANELS[S.side].tr);
+/* ---------- three.js ---------- */
+const stage=$('stage'),canvas=$('c'),card=$('card');
+const R3=new THREE.WebGLRenderer({canvas,antialias:true});
+R3.setPixelRatio(Math.min(devicePixelRatio,2));R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1b2028);scene.fog=new THREE.Fog(0x1b2028,22,60);
+const cam=new THREE.PerspectiveCamera(42,1,.008,150);
+scene.add(new THREE.HemisphereLight(0xe3ebf6,0x3a3530,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.75);sun.position.set(9,16,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});scene.add(sun);
+const M=(c,m=.5,r=.5,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:m,roughness:r},o));
+const metal=M(0x8f969e,.75,.35),dark=M(0x3f454c,.6,.5),white=M(0xeceef0,.15,.5,{side:THREE.DoubleSide}),inner=M(0x8a9198,.5,.6,{side:THREE.DoubleSide}),gold=M(0xb39058,.8,.35),tagM=M(0xd8261c,0,.6,{emissive:0x5a0000,side:THREE.DoubleSide});
+const mesh=(g,m,p=[0,0,0],par=scene)=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.castShadow=o.receiveShadow=true;par.add(o);return o};
+const floor=mesh(new THREE.PlaneGeometry(120,120),M(0x6b6c68,0,.95));floor.rotation.x=-Math.PI/2;
+for(const x of [-5,6]){const l=mesh(new THREE.PlaneGeometry(.14,60),M(0xffc629,0,.8));l.rotation.x=-Math.PI/2;l.position.set(x,.005,0)}
+for(let i=0;i<7;i++){const b=mesh(new THREE.BoxGeometry(3,.12,.4),M(0xfff6e0,0,1,{emissive:0xfff6e0,emissiveIntensity:1}),[-12+i*4.5,17,-4]);b.castShadow=false}
+const eng=new THREE.Group();eng.position.set(0,2.9,0);scene.add(eng);
+const tube=(rt,rb,h,m,z,open=false)=>{const o=mesh(new THREE.CylinderGeometry(rt,rb,h,56,1,open),m,[0,0,z],eng);o.rotation.x=Math.PI/2;return o};
+tube(1.98,1.98,.7,white,2.95,true);mesh(new THREE.TorusGeometry(1.94,.13,16,64),white,[0,0,3.3],eng);
+tube(1.82,1.82,1.3,inner,2.3,true);tube(1.75,1.0,.7,dark,1.3);tube(1.0,.86,3.4,metal,-.4);tube(1.0,.78,.9,M(0x6d7379,.7,.4),-2.5,true);
+const plug=mesh(new THREE.ConeGeometry(.6,1.3,32),dark,[0,0,-3.4],eng);plug.rotation.x=-Math.PI/2;
+const spin=mesh(new THREE.ConeGeometry(.5,1.0,32),M(0x2c3035,.6,.35),[0,0,2.95],eng);spin.rotation.x=Math.PI/2;
+const fan=new THREE.Group();fan.position.z=2.4;eng.add(fan);
+for(let i=0;i<22;i++){const b=mesh(new THREE.BoxGeometry(.42,1.25,.04),M(0x50565e,.85,.28),[0,0,0],fan);const a=i/22*Math.PI*2;b.position.set(Math.sin(a)*1.1,Math.cos(a)*1.1,0);b.rotation.set(0,.6,-a)}
+const half=(r1,r2,len,ts,tl)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,48,1,true,ts,tl),white);m.castShadow=m.receiveShadow=true;m.rotation.x=Math.PI/2;return m};
+const cowlPv=new THREE.Group(),trPv=new THREE.Group();cowlPv.position.set(0,2.0,1.5);trPv.position.set(0,2.0,-.8);eng.add(cowlPv,trPv);
+const lc=half(2.0,2.0,2.2,.12,Math.PI-.2);lc.position.y=-2.0;cowlPv.add(lc);
+const ltr=half(2.0,1.65,2.4,.12,Math.PI-.2);ltr.position.y=-2.0;trPv.add(ltr);
+const rc=half(2.0,2.0,2.2,Math.PI+.08,Math.PI-.2);rc.position.z=1.5;eng.add(rc);
+const rtr=half(2.0,1.65,2.4,Math.PI+.08,Math.PI-.2);rtr.position.z=-.8;eng.add(rtr);
+const trTag=mesh(new THREE.PlaneGeometry(.22,.4),tagM,[2.02,-.4,-.4],eng);trTag.rotation.y=Math.PI/2;
+mesh(new THREE.BoxGeometry(.6,1.8,4.4),white,[0,2.6,-.6],eng);
+const wing=new THREE.Group();wing.position.set(2,6.4,-1.8);wing.rotation.y=.28;scene.add(wing);
+mesh(new THREE.BoxGeometry(22,.42,4.6),M(0xd9dce0,.2,.55),[0,0,0],wing);
+const slat=mesh(new THREE.BoxGeometry(8,.2,.6),M(0xc9cdd2,.3,.5),[1,0,2.5],wing);
+const slatTag=mesh(new THREE.PlaneGeometry(.3,.5),tagM,[-1.5,-.5,2.3],wing);
+const fus=mesh(new THREE.CylinderGeometry(3.1,3.1,40,48),M(0xf2f3f4,.1,.5),[-11,4.9,-4]);fus.rotation.x=Math.PI/2;
+const yel=M(0xf0c419,.3,.6);
+{const x=3.6,z=1.2;mesh(new THREE.BoxGeometry(1.6,.08,1.1),yel,[x,1.3,z]);for(const a of [-.75,.75])for(const b of [-.5,.5])mesh(new THREE.BoxGeometry(.06,1.3,.06),yel,[x+a,.65,z+b]);mesh(new THREE.BoxGeometry(.05,.9,1.1),yel,[x+.78,1.75,z])}
+// gearbox + IDG
+const ang=-.62,acc=new THREE.Group();acc.position.set(Math.cos(ang)*1.28,Math.sin(ang)*1.28,.55);acc.rotation.z=ang;eng.add(acc);
+mesh(new THREE.BoxGeometry(.28,.62,1.3),dark,[-.12,0,0],acc);
+const idg=new THREE.Group();idg.position.set(.2,0,.05);acc.add(idg);
+const body=mesh(new THREE.CylinderGeometry(.25,.25,.85,32),M(0xa3aab1,.7,.38),[0,0,.08],idg);body.rotation.x=Math.PI/2;
+mesh(new THREE.BoxGeometry(.42,.5,.42),M(0x88909a,.7,.4),[.04,0,-.48],idg);
+for(let i=0;i<4;i++)mesh(new THREE.TorusGeometry(.255,.014,8,40),gold,[0,0,-.22+i*.18],idg);
+mesh(new THREE.BoxGeometry(.04,.1,.24),M(0x6d747c,.6,.45),[.255,.1,-.12],idg);
+// terminal block (studs point outward, +x)
+const tb=new THREE.Group();tb.position.set(.275,.1,-.12);idg.add(tb);
+const baseMat=M(0x1d1f22,.1,.7);
+const base=mesh(new THREE.BoxGeometry(.026,.05,.16),baseMat,[.013,0,0],tb);
+const scorch=mesh(new THREE.PlaneGeometry(.03,.035),M(0x3a2410,0,1,{transparent:true,opacity:.9}),[.0265,-.004,0],tb);scorch.rotation.y=Math.PI/2;
+const crack=mesh(new THREE.BoxGeometry(.001,.045,.0015),M(0x000000,0,1),[.0268,0,0],tb);
+const ZS=[.06,.02,-.02,-.06];
+const terms=[],studs=[],nuts=[],lugs=[],nutStripes=[];
+const stripeM=M(0xff7a1a,0,.6,{emissive:0x3a1500});
+ZS.forEach((z,i)=>{const g=new THREE.Group();g.position.set(.026,0,z);tb.add(g);terms.push(g);
+  const st=mesh(new THREE.CylinderGeometry(.0055,.0055,.036,12),metal,[.018,0,0],g);st.rotation.z=Math.PI/2;st.userData={stud:i};studs.push(st);
+  const lg=mesh(new THREE.BoxGeometry(.004,.034,.022),M(0xc49a5a,.8,.35),[.004,.01,0],g);lugs.push(lg);
+  const nt=mesh(new THREE.CylinderGeometry(.0105,.0105,.009,6),M(0xa9b0b7,.8,.3),[.0105,0,0],g);nt.rotation.z=Math.PI/2;nuts.push(nt);
+  const ns=mesh(new THREE.BoxGeometry(.0012,.016,.003),stripeM,[.0156,0,0],g);nutStripes.push(ns);
+  mesh(new THREE.BoxGeometry(.0012,.012,.003),stripeM,[.0062,.017,0],g);
+});
+// cover [1] with ribs + two captive screws
+const cover=new THREE.Group();tb.add(cover);const coverM=M(0x4a5560,.4,.5);
+mesh(new THREE.BoxGeometry(.006,.064,.175),coverM,[.052,0,0],cover);
+for(const y of [-.03,.03])mesh(new THREE.BoxGeometry(.03,.004,.175),coverM,[.037,y,0],cover);
+for(let i=0;i<4;i++)mesh(new THREE.BoxGeometry(.012,.064,.003),coverM,[.061,0,-.06+i*.04],cover);
+const screws=[];for(const z of [.093,-.093]){const s=mesh(new THREE.CylinderGeometry(.006,.006,.012,16),M(0xc0c6cc,.85,.3),[.056,0,z],cover);s.rotation.z=Math.PI/2;s.userData={screw:screws.length};screws.push(s);
+  mesh(new THREE.BoxGeometry(.06,.012,.008),coverM,[.03,0,z>0?.0915:-.0915],cover)}
+cover.children.forEach(c=>{if(!c.userData.screw&&c.userData.screw!==0)c.userData.cover=true});
+// cables with sleeves, running up to the firewall
+eng.updateMatrixWorld(true);
+const cables=[],sleeves=[],cableCurves=[];
+const jacket=M(0xd8d8d2,.1,.7);
+CAB.forEach((cb,i)=>{const z=ZS[i];
+  const pts=[new THREE.Vector3(.03,.03,z),new THREE.Vector3(.032,.1,z)];
+  for(let k=1;k<=6;k++){const t=k/6,a=ang+.22+(Math.PI/2-.35-ang-.22)*t,R=1.62-.08*t,zz=.43-.4*t+z*2.5;
+    pts.push(tb.worldToLocal(eng.localToWorld(new THREE.Vector3(R*Math.cos(a)+z*.4,R*Math.sin(a),zz))))}
+  pts.push(tb.worldToLocal(eng.localToWorld(new THREE.Vector3(.12+z*2,1.98,-.15))));
+  const curve=new THREE.CatmullRomCurve3(pts);cableCurves.push(curve);
+  const cm=mesh(new THREE.TubeGeometry(curve,120,cb.r,10),jacket,[0,0,0],tb);cm.userData={cable:i};cables.push(cm);
+  const sc=new THREE.CatmullRomCurve3([new THREE.Vector3(.03,.034,z),new THREE.Vector3(.031,.075,z)]);
+  const sl=mesh(new THREE.TubeGeometry(sc,8,cb.r+.0022,12),M(cb.c,.05,.55),[0,0,0],tb);sl.userData={cable:i};sleeves.push(sl);
+});
+const fw=mesh(new THREE.BoxGeometry(.5,.04,.4),M(0x7a6f60,.4,.6),[.12,1.97,-.15],eng);
+const chafe=new THREE.Group();tb.add(chafe);
+mesh(new THREE.TorusGeometry(.0095,.0035,8,20),M(0xd9823b,.9,.3),[0,0,0],chafe);
+// adjacent bracket near cables (beyond T1 side)
+const bracket=mesh(new THREE.BoxGeometry(.045,.07,.005),M(0x9aa1a8,.7,.4),[.035,.075,-.08],tb);
+// clamp brackets along the run
+cableCurves[1].getPoints(6).slice(2,6).forEach(p=>{const c=mesh(new THREE.BoxGeometry(.05,.03,.16),M(0x7d848c,.7,.4),[p.x,p.y,p.z-.02],tb)});
+const lamp=new THREE.PointLight(0xfff1d0,1.1,3);scene.add(lamp);
+eng.updateMatrixWorld(true);
+const tbWorld=new THREE.Vector3();tb.localToWorld(tbWorld.set(.04,.02,0));
+const outDir=new THREE.Vector3(Math.cos(ang),Math.sin(ang),0);
+lamp.position.copy(tbWorld).addScaledVector(outDir,.7).add(new THREE.Vector3(0,.3,.3));
+const midCable=tb.localToWorld(cableCurves[1].getPointAt(.45).clone());
+/* ---------- camera ---------- */
+const VIEWS={tb:{t:tbWorld.toArray(),r:.42,th:1.42,ph:2.05},cables:{t:midCable.toArray(),r:2.0,th:1.25,ph:1.55},engine:{t:[0,2.6,.8],r:11,th:.8,ph:1.45},wide:{t:[1,3.8,0],r:19,th:.85,ph:1.28}};
+const tgt=new THREE.Vector3(...VIEWS.engine.t),goal={t:tgt.clone(),r:11,th:.8,ph:1.45},cur={r:11,th:.8,ph:1.45};
+function setView(k){const v=VIEWS[k];goal.t.set(...v.t);Object.assign(goal,{r:v.r,th:v.th,ph:v.ph})}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+/* ---------- labels ---------- */
+const LBL=[];
+function label(txt,obj,local){const d=document.createElement('div');d.className='lbl';d.textContent=txt;$('labels').appendChild(d);LBL.push({d,obj,local:local||new THREE.Vector3()});return LBL[LBL.length-1]}
+const lbCover=label('[1] COVER',cover,new THREE.Vector3(.07,.0,.0));
+const lbScrews=screws.map((s,i)=>label('CAPTIVE SCREW',s));
+const lbCab=CAB.map((c,i)=>label(c.n,sleeves[i],new THREE.Vector3(.031,.07,ZS[i])));
+const lbFw=label('Firewall',fw);const lbBr=label('Adjacent bracket',bracket);
+/* ---------- state ---------- */
+function reset(){
+  V=VAR[$('varSel').value];
+  Object.assign(S,{side:$('sideSel').value,step:SD,mistakes:0,t0:performance.now(),seq:0,anim:{cowl:0,tr:0,slat:1},a:{c:0,t:0,s:1},tags:{slat:false,tr:false},
+    screw:[0,0],coverOff:0,coverT:0,order:[],faults:[],findings:{},torqued:[false,false],nutsTq:[false,false,false,false],tqDone:false,clearMeasured:false,msg:'',ended:false,wob:-1,wobT:0,sub:0});
+  if($('faultTog').checked){const k=Object.keys(FAULTS).sort(()=>Math.random()-.5);S.faults=k.slice(0,1+Math.floor(Math.random()*2))}
+  S.faultCable=Math.floor(Math.random()*4);S.faultStud=Math.floor(Math.random()*4);
+  S.clear=S.faults.includes('clear')?.38:.55+Math.round(Math.random()*15)/100;
+  applyFaults();
+  $('chipEng').innerHTML=`<b>B777</b> · ${S.side==='L'?'Left':'Right'} engine · ${$('varSel').value==='G1'?'GE90':'Trent'}`;
+  prepSeq(V.open);setView('wide');tool(null);render();
+}
+const has=f=>S.faults.includes(f);
+function applyFaults(){
+  sleeves.forEach((s,i)=>s.material.color.setHex(has('sleeve')&&i===S.faultCable?0x6b4a2a:CAB[i].c));
+  lugs.forEach((l,i)=>l.material.color.setHex(has('lug')&&i===S.faultCable?0x3e3346:0xc49a5a));
+  nuts.forEach((n,i)=>n.material.color.setHex(has('lug')&&i===S.faultCable?0x4a3f52:0xa9b0b7));
+  scorch.visible=crack.visible=has('block');
+  terms.forEach((t,i)=>t.rotation.set(0,0,has('stud')&&i===S.faultStud?.22:0));
+  nutStripes.forEach((s,i)=>{s.rotation.x=has('compound')&&i===S.faultStud?.9:0;s.scale.y=has('compound')&&i===S.faultStud?.55:1});
+  chafe.visible=has('chafe');if(chafe.visible){const c=cableCurves[S.faultCable],p=c.getPointAt(.35),t=c.getTangentAt(.35);chafe.position.copy(p);chafe.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),t)}
+  bracket.position.z=ZS[3]-CAB[3].r-S.clear*.0254-.0025;
+}
+/* ---------- tools ---------- */
+const toolIn=$('toolIn');let toolCfg=null;
+function tool(cfg){toolCfg=cfg;$('tool').classList.toggle('on',!!cfg);if(!cfg)return;
+  $('toolName').textContent=cfg.name;$('toolRange').textContent=cfg.range;toolIn.min=cfg.min;toolIn.max=cfg.max;toolIn.step=cfg.step;toolIn.value=cfg.start;$('toolHint').textContent=cfg.hint;upd()}
+const upd=()=>{$('toolOut').textContent=`${(+toolIn.value).toFixed(toolCfg&&toolCfg.step<1?1:0)} in-lb`};toolIn.oninput=upd;
+const tqOK=()=>{const v=+toolIn.value;return v>=toolCfg.lo&&v<=toolCfg.hi};
+/* ---------- audio ---------- */
+let ac=null;const audio=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}};
+function tick(v=.5){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*.04,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/150);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}
+/* ---------- interaction ---------- */
+const accessOpen=()=>S.a.c>.95&&(!V.tr||S.a.t>.95);
+let drag=null,moved=0;const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function pick(e){if(!accessOpen())return null;const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);
+  const objs=[...screws,...cover.children.filter(c=>c.userData.cover),...sleeves,...cables,...studs].filter(o=>o.visible&&o.parent.visible!==false);
+  const h=ray.intersectObjects(objs,false)[0];return h?h.object.userData:null}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};moved=0});
+canvas.addEventListener('pointermove',e=>{if(!drag){const u=pick(e);canvas.classList.toggle('hot',!!u&&Object.keys(u).length>0);return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);goal.th-=dx*.006;goal.ph=Math.min(2.4,Math.max(.35,goal.ph-dy*.006));drag.x=e.clientX;drag.y=e.clientY});
+canvas.addEventListener('pointerup',e=>{const wasDrag=moved>6;drag=null;if(wasDrag)return;audio();const u=pick(e);if(u)act(u)});
+canvas.addEventListener('wheel',e=>{e.preventDefault();goal.r=Math.min(30,Math.max(.12,goal.r*(1+e.deltaY*.001)))},{passive:false});
+function act(u){
+  const s=S.step;
+  if('screw' in u){const i=u.screw;
+    if(s===S1){if(S.screw[i]===1){err('NOTE: The screws are captive to the cover and should not be removed. Loosen them only.');return}
+      S.screw[i]=1;tick();feedback('');render();return}
+    if(s===S5&&S.coverOff===0){if(S.torqued[i])return;if(!tqOK()){err(`Torque set to ${(+toolIn.value).toFixed(1)} in-lb. The NOTE says 27.5 ±2.5 in-lb (3.1 ±0.3 N·m).`);return}
+      S.torqued[i]=true;S.screw[i]=0;tick(.8);if(S.torqued.every(Boolean)){tool(null);go(SFF)}else render();return}
+    return}
+  if(u.cover){
+    if(s===S1){if(!S.screw.every(x=>x===1)){err('Loosen the two captive screws first.');return}S.coverOff=1;tick(.3);go(SA);return}
+    if(s===S5&&S.coverOff===1){S.coverOff=0;tick(.3);tool({name:'Torque screwdriver',range:'10 to 50 in-lb',min:10,max:50,step:.5,start:15,lo:25,hi:30,hint:'Set the torque, then click each captive screw.'});render();return}
+    return}
+  if('cable' in u&&s===SA){const want=S.order.length;
+    if(u.cable===want){S.order.push(u.cable);tick(.3);feedback('');if(S.order.length===4)go(SB);else render()}
+    else if(!S.order.includes(u.cable))err(want===0?'Start at the smaller feeder cable (neutral).':`Not next. Work along from the neutral cable: next is the cable beside ${CAB[want-1].n}.`);return}
+  if('stud' in u&&s===SE){S.wob=u.stud;S.wobT=0;tick(.3);S.checkedStud=true;return}
+  if('stud' in u&&s===SG&&S.sub===2){if(!tqOK()){err(`Torque set to ${toolIn.value} in-lb. The nuts should be tightened to 220 ±20 in-lb (24.9 ±2.3 N·m).`);return}
+    S.nutsTq[u.stud]=true;tick(.8);if(S.nutsTq.every(Boolean)){S.tqDone=true;tool(null);go(S34)}else render()}
+}
+/* ---------- flow ---------- */
+function feedback(msg,kind){S.msg=msg;S.msgKind=kind;const f=$('fb');if(f){f.className='fb'+(msg?' on '+kind:'');f.innerHTML=msg}}
+function err(m){S.mistakes++;feedback(m,'bad')}
+function applyFx(k){({slatRet:()=>S.anim.slat=0,slatDeact:()=>S.tags.slat=true,trDeact:()=>S.tags.tr=true,cowlOpen:()=>S.anim.cowl=1,trOpen:()=>S.anim.tr=1,trClose:()=>S.anim.tr=0,cowlClose:()=>S.anim.cowl=0,trAct:()=>S.tags.tr=false,slatReact:()=>S.tags.slat=false})[k]()}
+let shuffled=[];function prepSeq(list){S.seq=0;shuffled=list.map((x,i)=>i).sort(()=>Math.random()-.5)}
+const VIEWFOR={[S1]:'tb',[SA]:'tb',[SB]:'tb',[SC]:'tb',[SDD]:'cables',[SE]:'tb',[SF]:'tb',[SG]:'tb',[S5]:'tb'};
+function go(n){S.step=n;S.sub=0;feedback('');if(VIEWFOR[n])setView(VIEWFOR[n]);if(n===SFF){prepSeq(V.close);setView('wide')}render()}
+let answer=null;
+function q(prompt,opts,fn){answer=fn;return `<p class="hint">${prompt}</p><div class="opts">${opts.map((o,i)=>`<button class="btn" data-a="${i}">${o}</button>`).join('')}</div>`}
+function inspect(key,fault,goodTxt,badTxt,next){
+  return q('Inspect the area in the yellow box. Zoom in and turn the view as needed. What is your finding?',[goodTxt,badTxt],i=>{const isBad=fault();
+    if((i===1)===isBad){S.findings[key]=isBad;go(next)}else err(isBad?'Look again. There is a defect in this area.':'Look again. This area is in a satisfactory condition.')})}
+const cableDamage=()=>has('sleeve')||has('lug')||has('chafe'),blockDamage=()=>has('block')||has('stud');
+function render(){
+  answer=null;const s=S.step;
+  $('steps').innerHTML=LABS.map((l,i)=>`<li class="${S.ended||i<s?'done':i===s?'cur':''}">${l}</li>`).join('');
+  let h='';
+  if(S.ended){const t=Math.round((performance.now()-S.t0)/1000);
+    h=`<div class="tag">Task complete</div><h2>Terminal block check done. Airplane back to its usual condition.</h2><div class="result">${S.mistakes?S.mistakes+' error'+(S.mistakes>1?'s':''):'Clean run'}</div><p class="hint">Time ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</p>`;
+    h+=`<table class="res"><tr><td><b>Defects on this run</b></td><td></td></tr>${S.faults.length?S.faults.map(f=>`<tr><td>${FAULTS[f]}</td><td>Found</td></tr>`).join(''):'<tr><td>None</td><td>—</td></tr>'}</table>`;
+    if(!S.faults.length)h+='<p class="hint">Turn on "Practise with defects" and restart to inspect a terminal block with faults.</p>';
+    h+='<button class="btn primary" id="again" style="margin-top:12px">Run again</button>';
+  }else if(s===SD||s===SFF){const list=s===SD?V.open:V.close,w=s===SD?'OPEN':'CLOSE';
+    h=`<div class="tag">${s===SD?'D. Prepare for the Check':'F. Put the Airplane Back to Its Usual Condition'}</div>`+(V.tr?box('warning',WARN(w)):'')+
+      `<h2>${V.tr?`(1) Do these tasks in sequence to safely ${w.toLowerCase()} the left thrust reverser on the applicable engine:`:(s===SD?'(2) For the left fan cowl panels, do this task:':'(2) Do this task:')}</h2>`;
+    if(S.seq)h+=`<ul class="seqdone">${list.slice(0,S.seq).map(x=>`<li>✓ ${fill(x[1])}</li>`).join('')}</ul>`;
+    const rem=shuffled.filter(i=>i>=S.seq);
+    if(rem.length)h+=q(list.length>1?'Choose the next task:':'Do the task:',rem.map(i=>fill(list[i][1])),j=>{const i=rem[j];
+      if(i===S.seq){applyFx(list[i][0]);tick(.3);S.seq++;feedback('');if(S.seq===list.length){if(s===SD)go(S1);else{S.ended=true;render()}}else render()}
+      else err(`Out of sequence. ${WARN(w)}`)});
+  }else{
+    h=`<div class="tag">E. Power Feeder Terminal Block Check · ${LABS[s]}</div>`;
+    if(s===S1){h+=`<h2>(1) Loosen the two captive screws and remove the cover [1].</h2>`+box('note','The screws are captive to the cover and should not be removed.')+
+      `<p class="hint">${accessOpen()?`Click each captive screw to loosen it (${S.screw.filter(Boolean).length}/2), then click the cover to remove it.`:'Waiting for the access panels to open.'}</p>`}
+    else if(s===SA){h+=`<h2>(2) Do the steps that follow to inspect the condition of the power feeder cables and the terminal block.</h2><ul class="sub"><li>(a) Note the color sequence of the colored teflon identification sleeves on the feeder cables.</li></ul>`+
+      box('note','Starting at the smaller feeder cable (neutral), the color sequence is: neutral - white, T3 - blue, T2 - yellow, T1 - red.')+
+      `<p class="hint">Click the cables in order, starting at the smaller feeder cable.</p>`+(S.order.length?`<ul class="seqdone">${S.order.map(i=>`<li><span class="sw" style="background:${CAB[i].css}"></span>${CAB[i].n}</li>`).join('')}</ul>`:'')}
+    else if(s===SB){h+=`<h2>(b) Check for signs of overheating or stress on the colored teflon identification sleeves on the power feeder cables.</h2>`+inspect('b',()=>has('sleeve'),'No sign of overheating or stress on the sleeves.','Sign of overheating or stress on a sleeve.',SC)}
+    else if(s===SC){h+=`<h2>(c) Check for signs of overheating or stress on the power feeder cable terminal lugs and the terminal block.</h2>`+inspect('c',()=>has('lug')||has('block'),'No sign of overheating or stress on the lugs or block.','Sign of overheating or stress on a lug or the block.',SDD)}
+    else if(s===SDD){h+=`<h2>(d) Check the general condition of the power feeder cables between the terminal block and the firewall.</h2>`+inspect('d',()=>has('chafe'),'Cables are in a satisfactory condition.','A cable is damaged.',SE)}
+    else if(s===SE){h+=`<h2>(e) Make sure the terminal block studs are securely attached to the terminal block base and the terminal stud threads are not damaged.</h2><p class="hint">Click each stud to check that it is secure.</p>`+inspect('e',()=>has('stud'),'All studs are secure, threads not damaged.','A stud is loose or its threads are damaged.',SF)}
+    else if(s===SF){h+=`<h2>(f) Make sure the power feeder cables near the terminal block are at least 0.5 in. (12.7 mm) from the adjacent bracket.</h2>`;
+      if(!S.clearMeasured){answer=()=>{S.clearMeasured=true;tick(.3);render()};h+=`<p class="hint">Measure the gap between the nearest cable and the adjacent bracket.</p><div class="opts"><button class="btn primary" data-a="0">Measure clearance</button></div>`}
+      else h+=`<p class="hint">Measured clearance: <b style="color:var(--ink)">${S.clear.toFixed(2)} in. (${(S.clear*25.4).toFixed(1)} mm)</b></p>`+
+        q('What is your finding?',['At least 0.5 in. (12.7 mm). Satisfactory.','Less than 0.5 in. (12.7 mm). Not satisfactory.'],i=>{const bad=S.clear<.5;if((i===1)===bad){S.findings.f=bad;go(SG)}else err(`Compare again: ${S.clear.toFixed(2)} in. against the minimum of 0.5 in.`)})}
+    else if(s===SG){h+=`<h2>(g) FOR OPERATORS WHO CHOOSE TO USE TORQUE INDICATOR COMPOUND;</h2><p class="hint" style="color:#d3d9e0">If the torque indicator compound is used on the nuts that hold the feeder cables to the terminal block, do this inspection of the nuts.</p>
+      <ul class="sub"><li>1) Visually inspect the torque indicator compound on the nuts.</li><li>2) Make sure there is no evidence of movement in the torque indicator compound.</li><li>3) If the torque indicator compound is cracked, or appears to be partially missing, do a torque check of the nuts. The nuts should be tightened to a torque of 220 ±20 in-lb (24.9 ±2.3 N·m).</li><li>4) If the torque indicator compound is intact and shows no evidence of movement, you do not need to do a check of the torque on the nuts.</li></ul>`;
+      if(S.sub===2)h+=`<p class="hint">Set the torque wrench, then click each of the four terminal nuts (${S.nutsTq.filter(Boolean).length}/4).</p>`;
+      else h+=q('Look at the orange torque stripes on the four nuts. What do you do?',['Compound intact, no evidence of movement. No torque check needed.','Compound cracked or partly missing. Do a torque check of the nuts.'],i=>{const bad=has('compound');
+        if((i===1)===bad){if(bad){S.sub=2;tool({name:'Torque wrench',range:'150 to 300 in-lb',min:150,max:300,step:5,start:180,lo:200,hi:240,hint:'Set the torque, then click each terminal nut.'});render()}else go(S34)}
+        else err(bad?'Look again: one stripe no longer lines up across the nut and the stud.':'Look again: all four stripes line up and are intact.')})}
+    else if(s===S34){const cd=cableDamage(),bd=blockDamage();
+      h+=`<h2>(3) If you find damage to the terminal block, replace the block.<br>(4) If you find damage to the power feeder cables, replace the cables.</h2>`;
+      if(S.sub===1){h+=box('note','If you repair the power feeder cables on the engine with a splice, this is a temporary repair. A temporary repair must be replaced at a maximum of 500 flight hours after the splice repair.')+
+        `<p class="small">These are the tasks: IDG Power Feeder Cables Removal, TASK 24-11-19-000-802-003 or IDG Power Feeder Cables - Removal, TASK 24-11-19-000-803-002; IDG Power Feeder Cables Installation, TASK 24-11-19-400-802-003 or IDG Power Feeder Cables - Installation, TASK 24-11-19-400-803-002.</p>`+
+        q('A splice repair is made on the engine feeder cables. What applies?',['It is a temporary repair. Replace it at a maximum of 500 flight hours after the splice repair.','It is a permanent repair.','It is a temporary repair. Replace it at a maximum of 1,000 flight hours.'],i=>i===0?(go(S5)):err('Not quite. Read the NOTE again.'))}
+      else{h+=`<p class="hint">Your recorded findings: ${Object.entries(S.findings).filter(([k,v])=>v).map(([k])=>'2('+k+')').join(', ')||'none'}.</p>`+
+        q('What action does the task call for?',['No damage found. Continue.','Replace the terminal block.','Replace the power feeder cables.','Replace the terminal block and the power feeder cables.'],i=>{const right=cd&&bd?3:bd?1:cd?2:0;
+          if(i===right){if(cd){S.sub=1;feedback(has('clear')?'Correct. Also report the clearance finding from 2(f); this task does not give an action for it.':'','good');render()}else{if(has('clear'))feedback('Correct. Report the clearance finding from 2(f); this task does not give an action for it.','good');S.step=S5;S.sub=0;setView('tb');render()}}
+          else err(right===0?'Look again: no damage to the block or the cables was found.':'Look again at what you found. Lugs, sleeves and cables are part of the feeder cables; the base and studs are part of the terminal block.')})}}
+    else if(s===S5){h+=`<h2>(5) Install the cover [1] and tighten the two captive screws.</h2>`+box('note','Tighten the screws to a torque of 27.5 ±2.5 in-lb (3.1 ±0.3 N·m).')+
+      `<p class="hint">${S.coverOff?'Click the cover to put it back on the terminal block.':`Set the torque screwdriver, then click each captive screw (${S.torqued.filter(Boolean).length}/2).`}</p>`}
+  }
+  card.innerHTML=h+'<div class="fb" id="fb"></div>';
+  if(S.msg)feedback(S.msg,S.msgKind);
+  card.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{audio();answer&&answer(+b.dataset.a)});
+  const ag=$('again');if(ag)ag.onclick=reset;
+}
+$('restart').onclick=reset;['faultTog','varSel','sideSel'].forEach(id=>$(id).onchange=reset);
+/* ---------- loop ---------- */
+const tmp=new THREE.Vector3(),focus=new THREE.Box3(),fHelp=new THREE.Box3Helper(focus,0xffc629);scene.add(fHelp);
+function focusObjs(){const s=S.step;if(!accessOpen()||S.ended)return[];
+  return {[S1]:[cover],[SA]:sleeves,[SB]:sleeves,[SC]:[base,...lugs,...nuts],[SDD]:cables,[SE]:studs,[SF]:[bracket,sleeves[3]],[SG]:nuts,[S5]:[cover]}[s]||[]}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+let last=performance.now(),wasAccess=false;
+const ease=(c,t,k)=>c+(t-c)*Math.min(1,k);
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  S.a.c=ease(S.a.c,S.anim.cowl,dt*1.2);S.a.t=ease(S.a.t,S.anim.tr,dt*1.2);S.a.s=ease(S.a.s,S.anim.slat,dt*1.5);
+  cowlPv.rotation.z=S.a.c*1.05;trPv.rotation.z=S.a.t*.95;
+  slat.position.set(1,-.28*S.a.s,2.5+.45*S.a.s);slat.rotation.x=.3*S.a.s;slatTag.visible=S.tags.slat;trTag.visible=S.tags.tr;
+  const acc2=accessOpen();if(acc2!==wasAccess){wasAccess=acc2;if(S.step===S1){setView('tb');render()}}
+  // cover + screws
+  S.coverT=ease(S.coverT,S.coverOff,dt*3);cover.position.set(S.coverT*.12,S.coverT*-.05,0);cover.rotation.y=S.coverT*.5;
+  screws.forEach((sc,i)=>{sc.position.x=.056+(S.screw[i]?.006:0)});
+  // stud wobble
+  if(S.wob>=0){S.wobT+=dt;const loose=has('stud')&&S.wob===S.faultStud;const base=loose?.22:0;
+    terms[S.wob].rotation.z=base+(loose?Math.sin(S.wobT*30)*.12*Math.max(0,1-S.wobT):Math.sin(S.wobT*40)*.01*Math.max(0,1-S.wobT*2));if(S.wobT>1)S.wob=-1}
+  // focus box
+  const fo=focusObjs();fHelp.visible=fo.length>0;if(fo.length){focus.makeEmpty();fo.forEach(o=>focus.expandByObject(o));focus.expandByScalar(.004)}
+  // camera
+  tgt.lerp(goal.t,.08);cur.r+=(goal.r-cur.r)*.08;cur.th+=(goal.th-cur.th)*.08;cur.ph+=(goal.ph-cur.ph)*.08;
+  cam.position.set(tgt.x+cur.r*Math.sin(cur.ph)*Math.sin(cur.th),Math.max(.3,tgt.y+cur.r*Math.cos(cur.ph)),tgt.z+cur.r*Math.sin(cur.ph)*Math.cos(cur.th));cam.lookAt(tgt);
+  // labels
+  const close=cur.r<1.2&&acc2;
+  const show={cover:close&&(S.step===S1||S.step===S5),screws:close&&(S.step===S1||S.step===S5)&&S.coverOff===0,cab:close&&(S.step>=SB&&S.step<=SG),fw:acc2&&S.step===SDD,br:close&&S.step===SF};
+  LBL.forEach(l=>{let on=false;
+    if(l===lbCover)on=show.cover;else if(lbScrews.includes(l))on=show.screws;else if(lbCab.includes(l))on=show.cab||(S.step===SA&&S.order.includes(lbCab.indexOf(l)));else if(l===lbFw)on=show.fw;else if(l===lbBr)on=show.br;
+    if(on){tmp.copy(l.local);l.obj.localToWorld(tmp);
+      tmp.project(cam);if(tmp.z>1)on=false;else l.d.style.transform=`translate(${(tmp.x+1)/2*stage.clientWidth}px,${(1-tmp.y)/2*stage.clientHeight}px) translate(-50%,-140%)`}
+    l.d.classList.toggle('on',on)});
+  R3.render(scene,cam);requestAnimationFrame(frame);
+}
+reset();resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
